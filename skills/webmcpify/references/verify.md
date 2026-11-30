@@ -3,6 +3,15 @@
 Before reusing a prior pass, apply [re-verification](reverify.md). After a
 successful check, record its inputs in the tool's `verifiedAgainst` field.
 
+## Async registration is not verification
+
+`waitForToolsUntil()` is an optional Chrome 160+ browser-agent observation hint,
+not an awaitable success result or a delay on in-page `getTools()`. Await the
+app's actual setup, check registration failures, then poll/listen for the expected
+approved tools with the existing bounded waits. Rejection or a readiness timeout
+must never count as a verified tool or justify retrying a mutation. Keep declared
+support separate from a recorded native browser observation; see `integrate.md`.
+
 ## Environment
 
 - **Current Chrome** (the API moved during the trial; verification probes

@@ -85,6 +85,12 @@ interface ModelContext extends EventTarget {
   ): Promise<void>;
   ontoolchange: ((this: ModelContext, ev: Event) => unknown) | null;
   /**
+   * Optional Chrome 160+ browser-agent readiness signal (docs checked 2026-11-30).
+   * Settlement, including rejection, or a browser timeout ends the wait; this
+   * does not prove registration success or delay in-page getTools() calls.
+   */
+  waitForToolsUntil?(promise: Promise<unknown>): void;
+  /**
    * Enumerates exposed tools from active documents in the same traversable,
    * including permitted ancestors and siblings (CG clarification, 2026-11-13).
    * Cross-origin policy, exposedTo and fromOrigins gates still apply. Intended

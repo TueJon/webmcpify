@@ -6,6 +6,18 @@ reconstruct them from git history.
 
 ## [Unreleased]
 
+## [0.7.2] — 2026-11-30
+
+- Preserve original opaque Tool handles during Workbench execution; explicitly
+  project display metadata and reject stale simulation registrations.
+- Snapshot input/output schemas in simulation, detect output-only contract drift,
+  and type optional output metadata without claiming automatic validation.
+- Reconcile framework tool ownership, native verification and Site tools guidance
+  with dated primary documentation and Chrome 156/159 fixture observations.
+- Document optional Chrome 160 asynchronous registration readiness and add its
+  feature-detected ambient type. Completion, success and verification remain separate.
+- Maintain isolated public CI runners and the patched Node test runtime.
+
 ## [0.7.1] — 2026-10-12
 
 - Preserve the original execution callback options and signal through the TS/JS
@@ -132,4 +144,5 @@ reconstruct them from git history.
 [0.6.1]: https://github.com/TueJon/webmcpify/compare/v0.6.0...v0.6.1
 [0.7.0]: https://github.com/TueJon/webmcpify/compare/v0.6.1...v0.7.0
 [0.7.1]: https://github.com/TueJon/webmcpify/compare/v0.7.0...v0.7.1
-[Unreleased]: https://github.com/TueJon/webmcpify/compare/v0.7.1...HEAD
+[0.7.2]: https://github.com/TueJon/webmcpify/compare/v0.7.1...v0.7.2
+[Unreleased]: https://github.com/TueJon/webmcpify/compare/v0.7.2...HEAD
