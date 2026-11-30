@@ -81,6 +81,45 @@ form.addEventListener('submit', (e) => {
 
   Pass the PROMISE of the result string, not an already-resolved value.
 
+## Asynchronous registration — browser-agent readiness
+
+Checked 2026-11-30: the [CG draft](https://webmachinelearning.github.io/webmcp/#dom-modelcontext-waitfortoolsuntil)
+and [Chrome imperative guide](https://developer.chrome.com/docs/ai/webmcp/imperative-api#signal-tool-readiness)
+describe `waitForToolsUntil()`; Chrome documents it from version 160. When an
+approved integration already loads or registers tools asynchronously, signal the
+actual registration promise early in page setup, before an agent observes a
+partial set. Feature-detect the method; older browsers retain existing behavior.
+For the vendored runtime, the integration pattern is:
+
+```ts
+import { createToolScope } from './webmcpify';
+
+const mc = document.modelContext;
+const scope = createToolScope('approved-area', approvedTools);
+// Retain scope in the existing component/route owner and call scope() on teardown.
+const registration = scope.ready.then((ok) => {
+  if (!ok) throw new Error('Tool registration did not complete');
+});
+mc?.waitForToolsUntil?.(registration);
+registration.catch(reportRegistrationFailure);
+```
+
+Use the app's existing scope ownership and error reporter; `approvedTools` must
+already have passed the manifest gate. If a configuration load precedes scope
+creation, include that load in the promise. Do not add a second registration owner
+or wrap tool execution in a readiness promise. `scope.ready` alone is an
+application promise; it does not notify browser agents without this API call.
+
+Readiness ends when all registered promises settle, including rejection, or when
+the browser timeout expires (Chrome documents ten seconds; the CG duration is
+implementation-defined). It is a completion hint, never a registration-success,
+coverage or authorization verdict. `getTools()` and in-page verification do not
+wait for this signal; explicitly await setup and observe the expected approved
+tool set. The initial document-lifecycle deadline remains under discussion in
+[issue #328](https://github.com/webmachinelearning/webmcp/issues/328); no local
+Chrome 160 readiness proof is claimed. Do not introduce a polyfill or browser
+upgrade to make this optional guidance apply.
+
 ## Imperative — SPAs and dynamic apps
 
 Use the vendored runtime (`runtime.md`). Tools live in a dedicated module per app

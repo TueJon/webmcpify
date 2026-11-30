@@ -36,11 +36,12 @@ npx skills add TueJon/webmcpify     # once
 ```
 
 > [!TIP]
-> **New in [v0.7.1](https://github.com/TueJon/webmcpify/releases/tag/v0.7.1):**
-> execution options and cancellation signals reach your handlers unchanged. The
-> event bridge supports cooperative cancellation; an aborted call can still have
-> unknown effects, so inspect state before retrying. See the
-> [dated native compatibility evidence](skills/webmcpify/references/native-compatibility.md).
+> **Prepared [v0.7.2](release/v0.7.2.md):** verification preserves the browser's
+> original Tool handle and detects output-schema drift. Dated guidance separates
+> Chrome 160 registration readiness from registration success and native proof.
+> The [latest published release](https://github.com/TueJon/webmcpify/releases/latest)
+> is authoritative for shipment status; see the
+> [native compatibility evidence](skills/webmcpify/references/native-compatibility.md).
 
 ## How it works
 

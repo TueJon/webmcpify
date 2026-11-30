@@ -1,4 +1,4 @@
-# Native compatibility — documentation checked 2026-11-23
+# Native compatibility — documentation checked 2026-11-30
 
 WebMCP is evolving. These are separate evidence levels; simulation results are
 not native browser acceptance.
@@ -16,11 +16,17 @@ Browser-owned `null` for declarative
 navigation is separate from the runtime guard against absent imperative results.
 
 The [Chrome imperative guide](https://developer.chrome.com/docs/ai/webmcp/imperative-api)
-(updated 2026-11-20) documents execution cancellation via callback `{ signal }`,
+(updated 2026-11-26) documents execution cancellation via callback `{ signal }`,
 preservation of in-flight executions from Chrome 153, deprecation of JSON-string
 input from Chrome 155, the `debugging` annotation from Chrome 156, and
 `outputSchema` from Chrome 159. The guide describes the owner as `source`.
-See the versioned observations below for the local browser surfaces.
+The guide updated 2026-11-26 also documents `waitForToolsUntil()` from Chrome
+160. It delays browser-agent observations until registration promises settle or
+a timeout expires, not in-page `getTools()`. Rejection still ends readiness;
+registration success must be checked independently. The CG draft dated 2026-11-29
+leaves timeout duration implementation-defined; Chrome documents ten seconds.
+See `integrate.md` for the feature-detected pattern. No local Chrome 160 readiness
+proof was run; the observations below establish only their named browser surfaces.
 
 The [Chrome declarative guide](https://developer.chrome.com/docs/ai/webmcp/declarative-api)
 (updated 2026-09-25) documents `agentInvoked` and `respondWith` after

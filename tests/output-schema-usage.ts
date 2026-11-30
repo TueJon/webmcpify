@@ -18,3 +18,9 @@ function readOutputContract(tool: RegisteredTool): object | string | null | unde
   return tool.outputSchema;
 }
 void readOutputContract;
+
+// Compile-only optional readiness usage; no Chrome 160 runtime proof implied.
+function signalRegistration(mc: ModelContext, setup: Promise<boolean>): void {
+  mc.waitForToolsUntil?.(setup);
+}
+void signalRegistration;
