@@ -95,17 +95,17 @@ For the vendored runtime, the integration pattern is:
 import { createToolScope } from './webmcpify';
 
 const mc = document.modelContext;
-const scope = createToolScope('approved-area', approvedTools);
-// Retain scope in the existing component/route owner and call scope() on teardown.
-const registration = scope.ready.then((ok) => {
-  if (!ok) throw new Error('Tool registration did not complete');
+const scope = createToolScope('approved-area', approvedTools, {
+  onError: reportRegistrationFailure,
 });
-mc?.waitForToolsUntil?.(registration);
-registration.catch(reportRegistrationFailure);
+// Retain scope in the existing component/route owner and call scope() on teardown.
+mc?.waitForToolsUntil?.(scope.ready);
 ```
 
-Use the app's existing scope ownership and error reporter; `approvedTools` must
-already have passed the manifest gate. If a configuration load precedes scope
+Use the app's existing scope ownership and error reporter. `onError` reports
+registration failures. A false `scope.ready` also covers unsupported browsers,
+duplicate scope keys and early disposal. `approvedTools` must already have passed
+the manifest gate. If a configuration load precedes scope
 creation, include that load in the promise. Do not add a second registration owner
 or wrap tool execution in a readiness promise. `scope.ready` alone is an
 application promise; it does not notify browser agents without this API call.
