@@ -385,10 +385,11 @@ Record the approval **before writing any file** in `pipeline.discovery` (`at`,
 `publishedTools`, `paths: []`, `complete: false`) — that's what survives a context
 reset and what lets AUDIT map these hunks. Append each artifact to `paths` as you
 write it and set `complete: true` only once every artifact exists and its drift
-test passes. **Approved but `complete: false` is unfinished work: finish it before
-leaving INTEGRATE** — otherwise a reset mid-publication looks exactly like a
-finished one. `pipeline.discovery: null` means not approved: never create or update
-a published manifest, and flag one **the pipeline created or modified** since
+test passes. **Approved but `complete: false` is unfinished repository work.**
+Finish the repository work before leaving INTEGRATE. Production configuration
+and rollout belong to the operator under separate approval. Report any pending
+rollout or live checks separately. `pipeline.discovery: null` means not approved:
+never create or update a published manifest, and flag one **the pipeline created or modified** since
 `baselineSha` as an unmapped hunk (a pre-existing, untouched manifest is not your
 hunk — leave it alone).
 

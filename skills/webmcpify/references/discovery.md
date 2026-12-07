@@ -38,10 +38,10 @@ write `pipeline.discovery` in `.webmcpify/manifest.json` **first**:
 `publishedTools` is the exact approved subset — publishing a tool that isn't listed
 there is a disclosure the human never agreed to. `paths` starts empty and gains
 each artifact **as it is written** (that's what AUDIT maps the new hunks against);
-`complete` flips to `true` only when every artifact exists and its drift test
-passes. A record with `complete: false` — or one written before the key existed,
-which reads the same — is unfinished publication: finish it before leaving
-INTEGRATE, since a context reset cannot otherwise tell the two apart.
+`complete` flips to `true` only when every approved repository artifact exists
+and its drift test passes. A record with `complete: false`, or with no
+`complete` key, is unfinished repository work. Finish it before leaving
+INTEGRATE. Report rollout and live verification status separately.
 
 `discovery: null` (or absent) = not approved: don't write, don't update, and flag a
 manifest **this pipeline created or modified** as an unmapped hunk. A manifest that
@@ -84,38 +84,40 @@ are `name`, `description`, `version`, `tools[].name`, `tools[].description`;
 
 - Serve at `/.well-known/webmcp` with `Content-Type: application/json`, HTTP 200,
   no redirect (checkers treat a 301/302 as a miss).
-- Keep the repo file as `webmcp.json` (correct MIME everywhere, obvious in a
-  diff) and map the extensionless path in the server config, e.g. nginx:
-
-  ```nginx
-  location = /.well-known/webmcp {
-      alias /srv/app/.well-known/webmcp.json;
-      default_type application/json;
-      add_header Access-Control-Allow-Origin "*" always;
-      # Under nginx's default (legacy) semantics an add_header here CANCELS every
-      # inherited one — repeat the site's security headers or this response ships
-      # without them. Under `add_header_inherit merge` (nginx 1.29.3+) they are
-      # inherited instead, and repeating them emits DUPLICATES. Check first.
-      add_header Strict-Transport-Security "max-age=31536000" always;
-      # …plus CSP / X-Content-Type-Options / any other server-level header.
-  }
-  ```
-
-  So: check `nginx -v` and grep the config for `add_header_inherit` before writing
-  the block, read the existing server block, and copy its `add_header` directives
-  only under legacy semantics. Either way, afterwards `curl -sI` the manifest and
-  one normal page and diff the header sets — that catches both the missing and the
-  duplicated case. Public discovery documents are fetched cross-origin —
-  `Access-Control-Allow-Origin: *` is appropriate here **because the file is public
-  by construction**; never copy that header onto app routes.
-- Advertise it once per page: `<link rel="webmcp" href="/.well-known/webmcp" type="application/json">`
-  and, where response headers are cheap to set, `Link: </.well-known/webmcp>; rel="webmcp"`.
-  The same inheritance question applies to every location where you add `Link`:
-  under nginx's default semantics an `add_header` there **suppresses** the
-  server-level ones (repeat HSTS/CSP), under `add_header_inherit merge` it does not
-  (repeating them duplicates). Check the mode once, apply it everywhere, and diff
-  the headers afterwards.
+- Keep the repository file as `webmcp.json`. If routing for the extensionless
+  URL is repository-owned and in the approved scope, prepare the change in
+  the repository and validate it in an available test environment. Otherwise,
+  include the URL and response requirements in the operator handoff.
+- Advertise it once per page with `<link rel="webmcp" href="/.well-known/webmcp" type="application/json">`.
+  The optional HTTP equivalent is `Link: </.well-known/webmcp>; rel="webmcp"`.
+- For cross-origin discovery, `Access-Control-Allow-Origin: *` is appropriate
+  on the approved public manifest alone. Preserve the site's existing app-route
+  CORS policy.
 - Mention the manifest in `llms.txt` if the site has one.
+
+## Operator handoff and header validation
+
+The discovery approval covers public metadata and the approved repository
+artifacts. Live server configuration, deployment, reloads and restarts require
+separate authorization and belong to the production operator. Hand off the
+repository diff, expected URL and headers, and any checks still pending.
+
+- Where nginx serves the site, review the effective
+  [header inheritance](https://nginx.org/en/docs/http/ngx_http_headers_module.html#add_header_inherit)
+  for the manifest and for each location with a new HTTP `Link` header. The
+  default behavior makes a local `add_header` replace inherited directives.
+  Since nginx 1.29.3, `add_header_inherit off` disables inheritance and
+  `merge` appends inherited values to local ones. Keep the site's intended
+  HSTS, CSP, X-Content-Type-Options and other applicable headers, with their
+  existing values and multiplicity. Repeating inherited headers under merge
+  can introduce duplicates.
+- Capture response headers for a normal page before the change. In the test
+  environment, and again against the live endpoint after operator rollout,
+  check the manifest's GET status, JSON body, content type and lack of
+  redirect. Compare response headers on the manifest and affected normal pages
+  with the intended policy and the pre-change baseline. Check for missing and
+  duplicate security headers and verify that the manifest's CORS header did
+  not propagate to app routes. Record the environment and results.
 
 ## Third-party audits — score the spec, not the scoreboard
 
