@@ -61,7 +61,9 @@ form.addEventListener('submit', (e) => {
 - Declarative tools need a real `<form>` the app already has. If an area has no
   form, integrate it imperatively — **never add a form to make declarative
   markup possible**. Publishing the tool surface off-page (`/.well-known/webmcp`,
-  `rel="webmcp"`) is a separate approval-gated layer: `references/discovery.md`.
+  `rel="webmcp"`) is a separate approval-gated layer. Follow
+  [the discovery guide](discovery.md) for repository changes and the production
+  operator handoff.
 
 ### Framework notes — React
 
@@ -110,9 +112,11 @@ creation, include that load in the promise. Do not add a second registration own
 or wrap tool execution in a readiness promise. `scope.ready` alone is an
 application promise; it does not notify browser agents without this API call.
 
-Readiness ends when all registered promises settle, including rejection, or when
-the browser timeout expires (Chrome documents ten seconds; the CG duration is
-implementation-defined). It is a completion hint, never a registration-success,
+The [CG draft tracks each call independently](https://github.com/webmachinelearning/webmcp/pull/400).
+Each call stops blocking readiness when its promise settles, including rejection,
+or its own timeout expires, whichever comes first. The document is ready when
+all pending calls clear. Chrome documents ten seconds and the draft leaves the
+duration implementation-defined. This is a completion hint, never a registration-success,
 coverage or authorization verdict. `getTools()` and in-page verification do not
 wait for this signal; explicitly await setup and observe the expected approved
 tool set. The initial document-lifecycle deadline remains under discussion in
