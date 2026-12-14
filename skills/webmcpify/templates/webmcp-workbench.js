@@ -55,6 +55,15 @@
     return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]));
   }
 
+  function parseSerializedObject(serialized) {
+    if (serialized === undefined) throw new TypeError('Expected JSON for an object or array.');
+    const value = JSON.parse(serialized);
+    if (value === null || typeof value !== 'object') {
+      throw new TypeError('Expected JSON for an object or array.');
+    }
+    return value;
+  }
+
   // Schemas are JSON snapshots, not live references to caller-owned objects.
   function serializeSchema(schema) {
     if (schema === undefined) return undefined;
@@ -62,7 +71,7 @@
       throw new TypeError('Tool schemas must be objects when provided.');
     }
     const serialized = JSON.stringify(schema);
-    if (serialized === undefined) throw new TypeError('Tool schema is not JSON serializable.');
+    parseSerializedObject(serialized);
     return serialized;
   }
 
@@ -112,7 +121,9 @@
         if (options.signal?.aborted) throw options.signal.reason;
         const registered = registrations.get(tool);
         if (!registered?.active) throw new DOMException('Tool registration is no longer available.', 'NotFoundError');
-        const args = typeof input === 'string' ? JSON.parse(input) : input;
+        const serialized = typeof input === 'string' ? input : JSON.stringify(input);
+        const args = parseSerializedObject(serialized);
+        if (options.signal?.aborted) throw options.signal.reason;
         const execution = new AbortController();
         return new Promise((resolve, reject) => {
           let settled = false;
@@ -128,7 +139,7 @@
           Promise.resolve().then(() => {
             if (settled) return;
             if (!registered.active) throw new DOMException('Tool registration is no longer available.', 'NotFoundError');
-            return registered.execute(args ?? {}, { signal: execution.signal });
+            return registered.execute(args, { signal: execution.signal });
           }).then((result) => {
             if (settled) return;
             // Draft-shaped simulation; dated Chrome scalar behavior can differ.
@@ -453,8 +464,11 @@
       ui.run.disabled = tool._observed === false || excludedByName.has(tool.name);
     }
 
-    function readArguments() {
-      if (!ui.raw.hidden) return JSON.parse(ui.raw.value || '{}');
+    function readArguments(tool) {
+      if (!ui.raw.hidden) {
+        const raw = ui.raw.value || '{}';
+        return tool._declarativeForm ? JSON.parse(raw) : parseSerializedObject(raw);
+      }
       const output = {};
       for (const input of ui.fields.querySelectorAll('input, select')) {
         if (input.type === 'checkbox') output[input.name] = input.checked;
@@ -470,7 +484,7 @@
       const started = performance.now();
       let args;
       try {
-        args = readArguments();
+        args = readArguments(tool);
         const inputMode = await detectExecuteInputMode(installed);
         const result = tool._declarativeForm
           ? await executeDeclarative(tool, args)

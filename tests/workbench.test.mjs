@@ -161,7 +161,7 @@ test('schema serialization fails before registration and leaves the name reusabl
     for (const makeInvalid of [
       () => { const schema = {}; schema.self = schema; return schema; },
       () => ({ value: 1n }),
-      () => ({ toJSON() { return undefined; } }),
+      ...[true, false, 1, 'str', null, undefined].map(value => () => ({ toJSON: () => value })),
       () => 'not an object',
       () => null,
     ]) {
@@ -178,12 +178,54 @@ test('schema serialization fails before registration and leaves the name reusabl
 
 test('schema snapshots use JSON serialization, permit omission and preserve metadata', async () => {
   const context = loadApi().createSimulationContext({ dispatchEvent() {} });
-  await context.registerTool({ name: 'read_custom', outputSchema: { toJSON() { return { type: 'string' }; } }, execute: async () => 'value' });
+  await context.registerTool({
+    name: 'read_custom',
+    inputSchema: { toJSON: () => ['array'] },
+    outputSchema: { toJSON: () => ({ type: 'string' }) },
+    execute: async () => 'value',
+  });
   await context.registerTool({ name: 'read_omitted', inputSchema: undefined, outputSchema: undefined, execute: async () => 'value' });
   const [custom, omitted] = await context.getTools();
+  assert.equal(JSON.stringify(custom.inputSchema), '["array"]');
   assert.equal(JSON.stringify(custom.outputSchema), '{"type":"string"}');
   assert.equal(omitted.inputSchema, undefined);
   assert.equal(omitted.outputSchema, undefined);
+});
+
+test('simulation rejects invalid serialized input before calling the tool', async () => {
+  const context = loadApi().createSimulationContext({ dispatchEvent() {} });
+  const received = [];
+  await context.registerTool({ name: 'probe', execute(input) { received.push(input); return true; } });
+  const [tool] = await context.getTools();
+  for (const value of [true, false, 1, 'str', null, undefined]) {
+    const input = { toJSON: () => value };
+    await assert.rejects(context.executeTool(tool, input), { name: 'TypeError' });
+    if (value !== undefined) {
+      await assert.rejects(context.executeTool(tool, JSON.stringify(value)), { name: 'TypeError' });
+    }
+  }
+  await assert.rejects(context.executeTool(tool, null), { name: 'TypeError' });
+  await assert.rejects(context.executeTool(tool, '{'), { name: 'SyntaxError' });
+  assert.equal(received.length, 0);
+});
+
+test('simulation delivers JSON snapshots for objects, arrays, legacy strings, and omitted input', async () => {
+  const context = loadApi().createSimulationContext({ dispatchEvent() {} });
+  const received = [];
+  await context.registerTool({ name: 'probe', execute(input) { received.push(input); return true; } });
+  const [tool] = await context.getTools();
+  const original = { nested: { value: 1 } };
+  const pending = context.executeTool(tool, original);
+  original.nested.value = 2;
+  await pending;
+  let serializations = 0;
+  await context.executeTool(tool, { toJSON() { serializations++; return ['object mode']; } });
+  await context.executeTool(tool, ['direct array']);
+  await context.executeTool(tool, '{"legacy":true}');
+  await context.executeTool(tool, '["legacy array"]');
+  await context.executeTool(tool);
+  assert.equal(serializations, 1);
+  assert.equal(JSON.stringify(received), '[{"nested":{"value":1}},["object mode"],["direct array"],{"legacy":true},["legacy array"],{}]');
 });
 
 test('stopping before DOM readiness removes the pending simulation context', async () => {
