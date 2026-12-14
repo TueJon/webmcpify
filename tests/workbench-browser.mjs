@@ -73,7 +73,7 @@ try {
         const context = await browser.newContext(fixture);
         const expectedTools = [
           { id: 'search_tickets', mutating: false, description: 'Searches tickets by query.', inputSchema: { type: 'object', properties: { query: { type: 'string', default: 'billing' }, limit: { type: 'integer', default: 5 } }, required: ['query'] }, annotations: { readOnlyHint: true, untrustedContentHint: false }, examples: { valid: { query: 'billing', limit: 5 }, invalid: { query: '' } } },
-          { id: 'close_ticket', mutating: 'server', description: 'Closes one ticket.', inputSchema: { type: 'object', properties: { id: { type: 'string', default: 'T-42' } }, required: ['id'] }, annotations: { readOnlyHint: false, untrustedContentHint: false } },
+          { id: 'close_ticket', mutating: 'server', description: 'Closes one ticket.', inputSchema: { type: 'object', properties: { id: { type: 'string', default: 'T-42' } }, required: ['id'] }, annotations: { readOnlyHint: false, untrustedContentHint: false }, examples: { valid: { id: 'T-42' }, invalid: [] } },
           { id: 'filter_tickets', mutating: false, description: 'Filters the ticket list.', inputSchema: { type: 'object', properties: { status: { type: 'string', enum: ['open', 'closed'], description: 'Ticket status' } } }, annotations: { readOnlyHint: true } },
           { id: 'missing_expected_tool', mutating: false, inputSchema: { type: 'object', properties: {} } },
         ];
@@ -117,6 +117,12 @@ try {
           assert.equal(await host.locator('.empty').textContent(), 'No tools match this search.');
           await host.locator('.search').fill('');
           await host.locator('.tool-row', { hasText: 'close_ticket' }).click();
+          await host.locator('.invalid-example').click();
+          await host.getByRole('textbox', { name: 'JSON arguments' }).fill(JSON.stringify('{"id":"T-99"}'));
+          await host.locator('.run').click();
+          await host.locator('.confirm-run').click();
+          assert.match(await host.locator('.result-meta').textContent(), /^Failed/);
+          await host.locator('.valid-example').click();
           await host.locator('.run').click();
           assert.equal(await host.locator('.confirm').getAttribute('open'), '');
           await host.locator('.confirm-run').click();

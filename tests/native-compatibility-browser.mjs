@@ -9,6 +9,7 @@ const reportPath = process.env.NATIVE_REPORT || '/tmp/webmcpify-modern-report.md
 const evidencePath = process.env.NATIVE_EVIDENCE || '/tmp/webmcpify-modern-evidence.json';
 const timeoutMs = 8000;
 const requiredChecks = ['input_shape_probe', 'options_signal', 'caller_abort_cooperative_side_effect', 'registration_abort_started_invocation', 'omitted_input'];
+if (process.argv.includes('--require-serialization')) requiredChecks.push('serialized_objects');
 const evidence = {
   runAt: new Date().toISOString(),
   fixture: 'temporary synthetic loopback only; no application tools invoked',
@@ -202,6 +203,60 @@ try {
       return { calls, received, outcome, serializedResult: JSON.stringify(outcome.value) };
     });
 
+    if (requiredChecks.includes('serialized_objects')) {
+      await evaluate('serialized_objects', async () => {
+        const context = document.modelContext;
+        const values = [true, false, 1, 'str', null, undefined, { marker: 'object' }, ['array']];
+        const isObject = value => value !== null && typeof value === 'object';
+        const attempt = async run => {
+          try { await run(); return { fulfilled: true }; }
+          catch (error) { return { fulfilled: false, errorName: error.name, isTypeError: error instanceof TypeError }; }
+        };
+        const schemas = [];
+        for (const field of ['inputSchema', 'outputSchema']) {
+          for (const value of values) {
+            const registration = new AbortController();
+            const name = `native_schema_${schemas.length}`;
+            const outcome = await attempt(() => context.registerTool({
+              name, description: 'synthetic schema serialization probe',
+              [field]: { toJSON: () => value }, execute() {},
+            }, { signal: registration.signal }));
+            const tool = (await context.getTools()).find(item => item.name === name);
+            const enumerated = !!tool;
+            const schema = tool?.[field];
+            const pass = isObject(value)
+              ? outcome.fulfilled && enumerated && JSON.stringify(schema) === JSON.stringify(value)
+              : outcome.isTypeError === true && !enumerated;
+            schemas.push({ field, value: JSON.stringify(value) ?? 'undefined', outcome, enumerated, schema, pass });
+            registration.abort();
+          }
+        }
+
+        let calls = 0;
+        let received;
+        const registration = new AbortController();
+        const name = 'native_serialized_input';
+        await context.registerTool({
+          name, description: 'synthetic execution serialization probe',
+          async execute(input) { calls++; received = input; return { invoked: true }; },
+        }, { signal: registration.signal });
+        const tool = (await context.getTools()).find(item => item.name === name);
+        if (!tool) throw new Error('Synthetic execution tool was not enumerated.');
+        const inputs = [];
+        for (const value of values) {
+          calls = 0;
+          received = undefined;
+          const outcome = await attempt(() => context.executeTool(tool, { toJSON: () => value }));
+          const pass = isObject(value)
+            ? outcome.fulfilled && calls === 1 && JSON.stringify(received) === JSON.stringify(value)
+            : outcome.isTypeError === true && calls === 0;
+          inputs.push({ value: JSON.stringify(value) ?? 'undefined', outcome, calls, received, pass });
+        }
+        registration.abort();
+        return { schemas, inputs };
+      });
+    }
+
     evidence.checks.unregisterTool_api = evidence.nativeSurface.unregisterTool === 'function'
       ? settle('supported', { note: 'unregisterTool is exposed; no substituted operation was used' })
       : settle('unsupported', { reason: 'unregisterTool is not exposed; registration AbortSignal was tested separately' });
@@ -217,6 +272,14 @@ try {
 }
 
 function classify() {
+  const serialized = evidence.checks.serialized_objects;
+  if (serialized?.status === 'observed') {
+    const cases = [...serialized.schemas, ...serialized.inputs];
+    const passing = cases.filter(item => item.pass).length;
+    evidence.checks.serialized_objects = settle(passing === 24 ? 'pass' : 'fail', {
+      ...serialized, note: `${passing}/24 serialization cases matched. See JSON evidence for each observation.`,
+    });
+  }
   const probe = evidence.checks.input_shape_probe;
   if (probe?.status === 'observed') {
     if (probe.calls !== 1 || !probe.outcome?.fulfilled || !probe.received || !['object', 'string'].includes(probe.received.type)) {

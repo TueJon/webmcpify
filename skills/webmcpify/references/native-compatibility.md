@@ -142,6 +142,33 @@ UI or assertions, including when a prototype exposes the fields. A metadata
 match cannot establish registration identity on legacy dictionary builds.
 Use a browser with registration-bound handles when stale rejection is required.
 
+## Read-only serialization observations, 2026-12-14
+
+The [CG change](https://github.com/webmachinelearning/webmcp/pull/410) checks
+the serialized form of both schemas and execution input. JSON objects and
+arrays pass. Primitive and null values produced by `toJSON()` reject with
+`TypeError`, before registration or invocation.
+
+| Probe | Chrome 156.0.8078.47 | Chrome for Testing 161.0.8216.0 |
+|---|---|---|
+| Input schema serialized as a primitive or null | Registration fulfilled, tool absent from enumeration | TypeError, tool absent |
+| Output schema serialized as a primitive or null | Registration fulfilled, output schema unavailable | TypeError, tool absent |
+| Execution input serialized as a primitive or null | UnknownError, zero callback calls | TypeError, zero callback calls |
+| Execution input serialized as an object or array | Callback received the value once | Callback received the value once |
+| Omitted execution input | Callback received `{}` once | Callback received `{}` once |
+
+Both builds passed the five lifecycle and input-shape probes. Build
+161.0.8216.0 contains [Chromium CL 8901317](https://chromium-review.googlesource.com/c/chromium/src/+/8901317)
+and passed all 24 cases in the synthetic loopback fixture. Run
+`node tests/native-compatibility-browser.mjs --require-serialization` with
+`CHROME_BIN` set to a build containing that change. Set `NATIVE_REPORT` and
+`NATIVE_EVIDENCE` to choose output paths.
+
+The simulator checks the same JSON object/array boundary for schemas and
+execution input. Its compatibility path still decodes JSON-string arguments
+containing objects or arrays. The native input capability probe still selects
+the browser's mode before invoking application tools.
+
 ## Local runtime and verification boundaries
 
 Forward `options?.signal` unchanged through wrappers to the fourth argument:
