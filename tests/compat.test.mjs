@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isStubTool, isStubObjectExecute, normalizeResult, parseInputSchema } from '../skills/webmcpify/templates/webmcp-compat.js';
+import { hasHandleExecute, isStubObjectExecute, normalizeResult, parseInputSchema } from '../skills/webmcpify/templates/webmcp-compat.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const specSrc = readFileSync(join(root, 'skills/webmcpify/templates/webmcp.spec.ts'), 'utf8');
@@ -41,15 +41,15 @@ test('LLM envelope: string|object/undefined inputSchema → object parameters', 
   assert.deepEqual(parseInputSchema(undefined), { type: 'object', properties: {} });
 });
 
-test('helpers: normalizeResult maps undefined/null/string/object; isStubTool/isStubObjectExecute', () => {
+test('helpers: normalizeResult maps undefined/null/string/object; hasHandleExecute/isStubObjectExecute', () => {
   assert.equal(normalizeResult(undefined), null, 'undefined must become null, not leak through');
   assert.equal(normalizeResult(null), null);
   assert.equal(normalizeResult('already-string'), 'already-string');
   assert.equal(normalizeResult({ ok: true }), JSON.stringify({ ok: true }));
   assert.equal(normalizeResult(5), '5');
-  assert.equal(isStubTool({ execute: async () => {} }), true, 'stub tools carry .execute');
-  assert.equal(isStubTool({ inputSchema: { type: 'object' } }), false, 'native RegisteredTools never do');
-  assert.equal(isStubTool({}), false);
+  assert.equal(hasHandleExecute({ execute: async () => {} }), true, 'draft handles and older stubs carry .execute');
+  assert.equal(hasHandleExecute({ inputSchema: { type: 'object' } }), false, 'legacy handles can lack .execute');
+  assert.equal(hasHandleExecute({}), false);
   assert.equal(isStubObjectExecute({ __webmcpStubObjectMode: true }), true, 'explicit stub-object mode flag');
   assert.equal(isStubObjectExecute({}), false, 'native has no stub-object flag');
   assert.equal(isStubObjectExecute({ __webmcpStubObjectMode: false }), false);

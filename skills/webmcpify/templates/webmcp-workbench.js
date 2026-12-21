@@ -485,10 +485,15 @@
       let args;
       try {
         args = readArguments(tool);
-        const inputMode = await detectExecuteInputMode(installed);
-        const result = tool._declarativeForm
-          ? await executeDeclarative(tool, args)
-          : await installed.context.executeTool(tool.handle, inputMode === 'object' ? args : JSON.stringify(args));
+        let result;
+        if (tool._declarativeForm) {
+          result = await executeDeclarative(tool, args);
+        } else if (typeof tool.handle.execute === 'function') {
+          result = await tool.handle.execute(args);
+        } else {
+          const inputMode = await detectExecuteInputMode(installed);
+          result = await installed.context.executeTool(tool.handle, inputMode === 'object' ? args : JSON.stringify(args));
+        }
         ui.result.textContent = json(result);
         const duration = Math.round(performance.now() - started);
         ui.resultMeta.textContent = `Succeeded · ${duration} ms`;

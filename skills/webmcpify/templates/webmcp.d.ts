@@ -25,9 +25,9 @@
  *
  * Full text: https://github.com/TueJon/webmcpify/blob/main/LICENSE
  *
- * registerTool/ontoolchange/annotations/getTools/executeTool follow the CG draft
- * (https://webmachinelearning.github.io/webmcp/). Chrome's origin-trial I/O shape
- * can lag that draft; keep the compatibility notes below dated and explicit.
+ * These declarations cover the December 2026 ToolManager draft
+ * (https://webmachinelearning.github.io/webmcp/) and the earlier Chrome
+ * origin-trial ModelContext registration and execution methods.
  *
  * This is a GLOBAL script file — no imports (an import would turn it into a
  * module and un-globalize every interface). React JSX typings for the declarative
@@ -98,8 +98,7 @@ interface ModelContext extends EventTarget {
    */
   getTools(options?: { fromOrigins?: string[] }): Promise<RegisteredTool[]>;
   /**
-   * Agent/test execution surface in the CG draft. Current Chrome accepts an
-   * object; scalar result serialization can differ from the draft (see dated
+   * Legacy ModelContext execution surface. Recent Chrome accepts an object; scalar result serialization can differ from the draft (see dated
    * native compatibility evidence). Navigation null is retained for
    * Chrome/declarative compatibility even though the 2026-10-02 draft IDL lists
    * DOMString. Chrome 150's JSON-string input remains in the verification adapter.
@@ -139,9 +138,10 @@ interface ModelContextTool {
  * Handle returned by getTools(). The CG Tool interface exposes read-only
  * prototype attributes and binds execution to one registration. Older Chrome
  * may return a plain dictionary with different metadata and lifetime semantics.
- * Pass the original handle directly to executeTool.
+ * Call execute on the original handle when available. Pass that handle to ModelContext.executeTool on legacy Chrome.
  */
 interface RegisteredTool {
+  execute?(input?: object, options?: { signal?: AbortSignal }): Promise<string | null>;
   readonly name: string;
   readonly title?: string;
   readonly description: string;
@@ -172,4 +172,26 @@ interface Navigator {
 interface SubmitEvent {
   readonly agentInvoked?: boolean;
   respondWith?(result: Promise<unknown>): void;
+}
+
+/** Experimental registration surface from the December 2026 CG draft. */
+interface ToolManager extends EventTarget {
+  registerTool(tool: {
+    name: string;
+    execute: ModelContextTool['execute'];
+    naturalLanguageProperties?: {
+      title?: string;
+      description: string;
+      inputSchema: object;
+      outputSchema: object;
+      annotations?: ModelContextToolAnnotations;
+    };
+  }, options?: { signal?: AbortSignal; exposedTo?: string[] }): Promise<void>;
+  waitForToolsUntil?(promise: Promise<unknown>): void;
+  ontoolactivated: ((this: ToolManager, ev: ToolActivatedEvent) => unknown) | null;
+  ontoolcancel: ((this: ToolManager, ev: ToolCancelEvent) => unknown) | null;
+}
+
+interface Window {
+  readonly toolManager?: ToolManager;
 }

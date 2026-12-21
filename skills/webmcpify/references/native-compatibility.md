@@ -1,9 +1,61 @@
-# Native compatibility — documentation checked 2026-11-30
+# Native compatibility — documentation checked 2026-12-21
 
 WebMCP is evolving. These are separate evidence levels; simulation results are
 not native browser acceptance.
 
-## Current primary documentation
+## Native ToolManager matrix, 2026-12-21
+
+These fixtures used fresh profiles and owned HTTP loopback pages with
+`--enable-features=WebMCP,WebMCPTesting`. The Chrome for Testing column also
+used `--enable-blink-features=WebMCPv2`. Chrome 162.0.8229.0 with just the
+first flag pair still exposes the legacy registration and execution transport.
+The [December 18 CG draft](https://webmachinelearning.github.io/webmcp/) moves
+registration and readiness to `window.toolManager` and keeps discovery on
+`document.modelContext`. The [Chrome origin-trial guide](https://developer.chrome.com/docs/ai/webmcp)
+and [Puppeteer WebMCP guide](https://pptr.dev/guides/webmcp) describe their own
+surfaces and prerequisites.
+
+| Loopback observation | Chrome 156.0.8078.47 | Chrome for Testing 162.0.8229.0 with WebMCPv2 |
+|---|---|---|
+| Imperative registration and execution | Flat metadata on ModelContext, executeTool with object input | Nested metadata on ToolManager, execute on original Tool handle |
+| Browser WebMCP debugger feed | Lists runtime tool and a tool omitting the output schema | Lists runtime tool with both schemas. Missing nested output schema throws TypeError. A tool without natural-language metadata appears in page enumeration only |
+| Registration already aborted | AbortError, tool absent | AbortError, tool absent |
+| Registration abort during imperative execution | Tool removed, started call completed | Tool removed, started call completed |
+| Execution abort | Caller and cooperative callback observe abort | Caller and cooperative callback observe abort |
+| Saved handle after disposal and same-name replacement | UnknownError after disposal, then resolves to replacement | NotFoundError after disposal and after replacement. Fresh handle invokes replacement |
+| Declarative form with automatic submit | Form result returned | Form result returned |
+| Manual declarative form execution aborted | AbortError and activation/cancel events on ModelContext | AbortError and activation/cancel events on ToolManager and ModelContext |
+| Manual form removed during execution | UnknownError | AbortError |
+| Cross-origin child with tools permission | Empty by default. Matching fromOrigins and exposedTo expose only the opted-in tool | Same |
+| Child with tools permissions policy disabled | Registration unavailable | Registration unavailable |
+| Child source and execution after iframe detachment | Source unavailable, execution rejects | Source identifies the live child, becomes null after detachment, execution rejects |
+| Native Workbench and headed Playwright example | Execute by ModelContext | Execute by Tool handle |
+
+Run the matrix from the repository root:
+
+```sh
+node tests/toolmanager-native-fixture.mjs > legacy.json
+CHROME_BIN=/path/to/chrome-162 node tests/toolmanager-native-fixture.mjs --toolmanager > draft.json
+```
+
+The runtime supplies an object input schema when omitted and the unconstrained
+JSON Schema `{}` when output is unspecified. Supply real schemas for known
+contracts. Keep the existing registration signal and hold the scope until
+teardown. For genuinely asynchronous setup, feature-detect
+`(window.toolManager ?? document.modelContext)?.waitForToolsUntil?.(setup)`
+and await registration success separately. This fixture checked method
+availability. It did not measure browser-agent readiness timing.
+
+CDP metadata establishes observation by the browser's WebMCP debugger feed.
+For ChatGPT or Codex in the built-in browser, check Available site tools on a
+supported model and account or workspace. [OpenAI Site tools documentation](https://learn.chatgpt.com/docs/webmcp).
+
+The [upstream Chrome 162 WPT run](https://wpt.fyi/results/webmcp?run_id=6196099413704704)
+had three failing subtests involving declarative unregister and inactive-document
+source. The local iframe-detachment case and form-removal outcome are narrower
+loopback observations. The matrix does not claim general WPT conformance.
+
+## Documentation for the earlier ModelContext generation
 
 The [CG draft](https://webmachinelearning.github.io/webmcp/) specifies callback
 options containing an execution signal, optional input defaulting to `{}`, and
