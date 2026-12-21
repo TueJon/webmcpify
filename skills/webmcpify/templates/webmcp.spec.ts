@@ -30,10 +30,9 @@
  * below show the complete patterns with REAL assertions — generated blocks must
  * assert, never comment out.
  *
- * Requirements: real current Chrome, HEADED (headless exposes no modelContext in
- * the supported verification path), a virtual display when needed, and a dedicated
+ * Requirements: real headed Chrome, a virtual display when needed, and a dedicated
  * user-data directory. Enumeration/execution uses the production
- * document.modelContext.getTools()/executeTool() surface (Chrome 2026-07+).
+ * document.modelContext.getTools()/Tool.execute() or legacy executeTool() surface (Chrome 2026-07+).
  * Alternative harness: Puppeteer's first-class WebMCP API (pptr.dev/guides/webmcp).
  */
 import { chromium, expect, test } from '@playwright/test';
@@ -72,10 +71,14 @@ test.beforeAll(async () => {
     throw new Error(`reconcile unresolved mutation executions before running the harness: ${ids}`);
   }
   try {
+    const executablePath = process.env.WEBMCP_CHROME_BIN;
+    const args = ['--enable-features=WebMCP,WebMCPTesting'];
+    if (process.env.WEBMCP_TOOLMANAGER === '1') args.push('--enable-blink-features=WebMCPv2');
     context = await chromium.launchPersistentContext(PROFILE_DIR, {
-      channel: 'chrome',
+      executablePath,
+      channel: executablePath ? undefined : 'chrome',
       headless: false,
-      args: ['--enable-features=WebMCP,WebMCPTesting'],
+      args,
     });
     page = await context.newPage();
   } catch (error) {
@@ -169,7 +172,12 @@ async function detectExecuteInputMode(p: Page): Promise<ExecuteInputMode> {
  * expect(...).rejects where a failure is the expected outcome.
  */
 async function executeTool(p: Page, name: string, args: object): Promise<string | null> {
-  executeInputMode ??= await detectExecuteInputMode(p);
+  const usesLegacyTransport = await p.evaluate(async (name) => {
+    const tools: RegisteredTool[] = await document.modelContext?.getTools() ?? [];
+    const matches = tools.filter(tool => tool.name === name);
+    return matches.length === 1 && typeof matches[0].execute !== 'function';
+  }, name);
+  if (usesLegacyTransport) executeInputMode ??= await detectExecuteInputMode(p);
   return p.evaluate(
     async ({ name, args, inputMode }) => {
       // inline helpers: page.evaluate cannot close over outer imports — keep in sync with webmcp-compat.js
@@ -182,13 +190,14 @@ async function executeTool(p: Page, name: string, args: object): Promise<string 
         if (matches.length !== 1) throw new Error(`tool ${name} is ambiguous across registrations`);
         const [tool] = matches;
         // Explicit adapter mode — a harmless probe chose the native shape.
-        // - tool.execute(object): headless-era stub
+        // - Tool.execute(object): native handle or older direct-execute stub
         // - mc.__webmcpStubObjectMode + mc.executeTool(tool, object): spec-shaped stub (enumerated tool has no .execute)
         // - current native/spec mc.executeTool(tool, object)
         // - legacy Chrome mc.executeTool(tool, JSON string)
         // Real tools are never retried: a handler failure may follow a mutation.
         if (typeof tool?.execute === 'function') return normalizeResult(await tool.execute(args));
         if (mc.executeTool) {
+          if (!inputMode) throw new Error('Legacy browser execution transport was not probed');
           const input = inputMode === 'object' ? args : JSON.stringify(args);
           return normalizeResult(await mc.executeTool(tool, input));
         }
@@ -217,17 +226,17 @@ test('verification origin is secure and WebMCP is available', async () => {
   await page.goto(BASE_URL);
   const probe = await page.evaluate(() => ({
     secureContext: window.isSecureContext,
-    hasDocumentModelContext: !!(document as any).modelContext,
+    canEnumerateTools: typeof document.modelContext?.getTools === 'function',
   }));
   expect(probe.secureContext, `Verification origin must be secure: ${BASE_URL}`).toBe(true);
   expect(
-    probe.hasDocumentModelContext,
+    probe.canEnumerateTools,
     'Use current headed Chrome, a dedicated profile, and enable chrome://flags/#enable-webmcp-testing',
   ).toBe(true);
-  executeInputMode = await detectExecuteInputMode(page);
+  executeInputMode = undefined;
   test.info().annotations.push({
     type: 'webmcp-compatibility',
-    description: `executeTool input mode: ${executeInputMode}`,
+    description: 'Tool.execute() or capability-probed legacy ModelContext.executeTool()',
   });
 });
 

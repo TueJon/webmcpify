@@ -38,16 +38,19 @@ export function parseInputSchema(raw) {
 
 /**
  * Explicit adapter mode — capability-probe first, no retry of a real tool:
- * - stub via direct tool.execute(object) — headless-era stub
- * - current native/spec mc.executeTool(tool, object)
+ * - native Tool.execute(object) or an older direct-execute test stub
+ * - legacy native mc.executeTool(tool, object)
  * - legacy Chrome mc.executeTool(tool, JSON string)
  * The harness determines the native mode with a temporary side-effect-free
  * tool before invoking application tools. A handler failure never triggers a
  * retry, so a mutation cannot execute twice.
  */
-export function isStubTool(tool) {
+export function hasHandleExecute(tool) {
   return typeof tool?.execute === 'function';
 }
+
+/** Legacy export name retained for existing verification consumers. */
+export const isStubTool = hasHandleExecute;
 
 export function isStubObjectExecute(mc) {
   return !!mc?.__webmcpStubObjectMode;

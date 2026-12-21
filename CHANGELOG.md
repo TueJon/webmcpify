@@ -6,6 +6,13 @@ reconstruct them from git history.
 
 ## [Unreleased]
 
+- Preserve browser-agent tool exposure on experimental ToolManager by registering
+  nested natural-language metadata and both schemas. Keep the legacy Chrome
+  registration path and invoke the original Tool handle when it supports execution.
+- Reject schemas and execution input that serialize to a primitive or null in the
+  Workbench simulator. Preserve object and array snapshots and record the native
+  serialization boundary verified in PR #31.
+
 ## [0.7.2] — 2026-11-30
 
 - Preserve original opaque Tool handles during Workbench execution; explicitly

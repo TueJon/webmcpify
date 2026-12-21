@@ -25,8 +25,8 @@
  *
  * Full text: https://github.com/TueJon/webmcpify/blob/main/LICENSE
  *
- * Spec-shaped helper around the WebMCP API (document.modelContext, W3C Web Machine
- * Learning CG draft / Chrome origin trial). Vendor this file; do not add it as a
+ * WebMCP registration for ToolManager and the Chrome origin trial. Vendor this
+ * file into the application rather than installing it as a
  * dependency. Everything is feature-detected: in browsers without WebMCP every
  * function is a safe no-op and the app behaves identically.
  */
@@ -69,7 +69,7 @@ export interface ToolScopeHandle {
   ready: Promise<boolean>;
 }
 
-/** The ONLY place the raw API is referenced — spec churn is a one-file fix. */
+/** Discovery context for experimental and legacy Chrome. */
 export function getModelContext(): ModelContext | undefined {
   if (typeof document !== 'undefined' && document.modelContext) return document.modelContext;
   // Deprecated surface used by the Chrome 149 origin trial; remove when obsolete.
@@ -77,8 +77,12 @@ export function getModelContext(): ModelContext | undefined {
   return undefined;
 }
 
+function getToolManager(): ToolManager | undefined {
+  return typeof window === 'undefined' ? undefined : window.toolManager;
+}
+
 export function isWebMCPAvailable(): boolean {
-  return getModelContext() !== undefined;
+  return typeof getToolManager()?.registerTool === 'function' || typeof getModelContext()?.registerTool === 'function';
 }
 
 const scopes = new Map<string, AbortController>();
@@ -111,9 +115,10 @@ export function createToolScope(
   tools: ModelContextTool[],
   options?: ToolScopeOptions,
 ): ToolScopeHandle {
+  const manager = getToolManager();
   const mc = getModelContext();
   const validate = shouldValidate(options);
-  if (!mc) {
+  if (!manager?.registerTool && !mc?.registerTool) {
     if (validate && !warnedMissingModelContext) {
       warnedMissingModelContext = true;
       console.warn(
@@ -143,16 +148,23 @@ export function createToolScope(
   };
   if (options?.exposedTo) registerOptions.exposedTo = options.exposedTo;
 
-  let registrations: Promise<unknown>;
-  try {
-    // Legacy registerTool implementations throw synchronously instead of
-    // rejecting — normalize so the rollback path below covers both.
-    registrations = Promise.all(
-      guardedTools.map((tool) => mc.registerTool(tool, registerOptions)),
-    );
-  } catch (error) {
-    registrations = Promise.reject(error);
-  }
+  const registrations = Promise.all(guardedTools.map(async (tool) => {
+    if (manager?.registerTool) {
+      const { name, execute, title, description, inputSchema, outputSchema, annotations } = tool;
+      return manager.registerTool({
+        name,
+        execute,
+        naturalLanguageProperties: {
+          title,
+          description,
+          inputSchema: inputSchema ?? { type: 'object', properties: {} },
+          outputSchema: outputSchema ?? {},
+          annotations,
+        },
+      }, registerOptions);
+    }
+    return mc!.registerTool(tool, registerOptions);
+  }));
 
   const ready = registrations.then(
     () => scopes.get(key) === controller, // false when disposed before settling
