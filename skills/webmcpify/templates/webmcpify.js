@@ -70,8 +70,8 @@ function checked(tool) {
         if (additionalProperties === false)
           problems.push(`"${name}" is not a parameter`);
       }
-      else if (rule.enum && !rule.enum.some((option) => option === value || (typeof option === 'object' && option !== null))) {
-        problems.push(`"${name}" must be one of ${rule.enum.join(', ')}`);
+      else if (rule.enum && !rule.enum.some((option) => isEqual(option, value))) {
+        problems.push(`"${name}" must be one of ${rule.enum.map((option) => typeof option === 'string' ? option : JSON.stringify(option)).join(', ')}`);
       }
       else if (rule.type && ![rule.type].flat().some((type) => isType(value, type))) {
         problems.push(`"${name}" must be of type ${[rule.type].flat().join(' or ')}`);
@@ -93,6 +93,14 @@ function isType(value, type) {
   if (type === 'object')
     return typeof value === 'object' && value !== null && !Array.isArray(value);
   return typeof value === type;
+}
+/** Equality of JSON values, whatever the order of the keys. */
+function isEqual(a, b) {
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b)
+    return a === b;
+  const keys = Object.keys(a);
+  return Array.isArray(a) === Array.isArray(b) && keys.length === Object.keys(b).length
+    && keys.every((key) => Object.hasOwn(b, key) && isEqual(a[key], b[key]));
 }
 /** The origin trial replaces the message of a thrown error, so hand it over as a result. */
 function reportingErrors(execute) {

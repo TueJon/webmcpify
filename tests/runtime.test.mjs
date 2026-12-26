@@ -92,6 +92,34 @@ test('checks input before execute and tells the browser', async () => {
   assert.equal(inputs.length, 1);
 });
 
+test('compares every kind of enum value and never runs the tool on another one', async () => {
+  globalThis.toolManager = fake();
+  const inputs = [];
+  await registerTools([tool({
+    naturalLanguageProperties: { description: 'D', outputSchema: {}, inputSchema: { type: 'object', properties: {
+      text: { enum: ['a', 'b'] },
+      object: { type: 'object', enum: [{ id: 1, at: { x: [1] } }] },
+      list: { type: 'array', enum: [[1, 2], []] },
+      mixed: { enum: ['a', 1, null, { id: 1 }, [1]] },
+    } } },
+    execute: (input) => { inputs.push(input); },
+  })]).ready;
+  const { execute } = toolManager.calls[0][0];
+  const valid = [
+    { text: 'b' }, { object: { at: { x: [1] }, id: 1 } }, { list: [1, 2] }, { list: [] },
+    { mixed: 'a' }, { mixed: 1 }, { mixed: null }, { mixed: { id: 1 } }, { mixed: [1] },
+  ];
+  for (const input of valid) await execute(input);
+  assert.deepEqual(inputs, valid);
+  for (const input of [
+    { text: 'c' }, { text: ['a'] }, { object: { id: 1 } }, { object: { id: 1, at: { x: [2] } } }, { object: { id: 1, at: { x: [1] }, more: 1 } },
+    { object: {} }, { list: [2, 1] }, { list: [1] }, { list: { 0: 1, 1: 2 } },
+    { mixed: 'b' }, { mixed: '1' }, { mixed: 0 }, { mixed: false }, { mixed: {} }, { mixed: { id: '1' } }, { mixed: { 0: 1 } }, { mixed: [] },
+  ]) await assert.rejects(execute(input), /must be one of/, JSON.stringify(input));
+  await assert.rejects(execute({ mixed: 2 }), { message: '"mixed" must be one of a, 1, null, {"id":1}, [1].' });
+  assert.deepEqual(inputs, valid);
+});
+
 test('hands errors to the origin trial as a result, but not a cancellation', async () => {
   globalThis.document = { modelContext: fake() };
   await registerTools([tool({ execute: () => { throw new Error('Closed on Sundays.'); } })]).ready;

@@ -23,7 +23,7 @@ The skill was rebuilt. It does the same job with about a sixth of the text.
 - Removed: the mutation journal, the Workbench, parity mode, the discovery layer
   (`/.well-known/webmcp`), `dispatchAndWait`, `singleFlight`, `createToolScope`, `exposedTo`,
   the fallback to `navigator.modelContext` and support for JSON text as input (Chrome 150).
-- The recording of a scripted demo is replaced by two complete runs on public apps in `examples/`.
+- The recording of a scripted demo and the `proof/` folder are gone.
 - Includes the ToolManager work from pull request #33 and the schema fix from #31.
 
 Moving from 0.7: `skills/webmcpify/references/patterns.md`, last section.
