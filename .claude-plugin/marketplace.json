@@ -7,8 +7,8 @@
     {
       "name": "webmcpify",
       "source": "./",
-      "description": "WebMCP agent skill for curated core coverage or route-by-route parity — inventory an existing web app, integrate approved tools, then verify and heal them in a real browser.",
-      "version": "0.7.2"
+      "description": "WebMCP agent skill that adds WebMCP tools to an existing web app. It proposes a short list of tools, builds the ones you approve on the code your interface already uses, and calls each one in a real Chrome.",
+      "version": "0.8.0"
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "name": "webmcpify",
-  "version": "0.7.2",
-  "description": "WebMCP agent skill for curated core coverage or route-by-route parity — inventory an existing web app, integrate approved tools, then verify and heal them in a real browser.",
+  "version": "0.8.0",
+  "description": "WebMCP agent skill that adds WebMCP tools to an existing web app. It proposes a short list of tools, builds the ones you approve on the code your interface already uses, and calls each one in a real Chrome.",
   "license": "MIT",
   "author": {
     "name": "Jonas Tüchler",
@@ -16,17 +16,27 @@
     "browser-agents",
     "claude-code",
     "agent-skills",
-    "document.modelContext"
+    "toolManager"
   ],
-  "categories": ["web-development", "agent-architecture"],
+  "categories": [
+    "web-development",
+    "agent-architecture"
+  ],
   "skills": [
     {
       "id": "webmcpify",
       "path": "skills/webmcpify/SKILL.md",
-      "description": "WebMCP agent skill — choose curated core coverage or route-by-route parity, inventory an existing web app, integrate approved WebMCP tools, then verify and heal them in a real browser."
+      "description": "WebMCP agent skill that adds WebMCP tools to an existing web app. It proposes a short list of tools, builds the ones you approve on the code your interface already uses, and calls each one in a real Chrome."
     }
   ],
-  "agents": ["claude-code", "codex", "cursor", "opencode", "copilot", "gemini-cli"],
+  "agents": [
+    "claude-code",
+    "codex",
+    "cursor",
+    "opencode",
+    "copilot",
+    "gemini-cli"
+  ],
   "install": {
     "command": "npx skills add TueJon/webmcpify"
   }

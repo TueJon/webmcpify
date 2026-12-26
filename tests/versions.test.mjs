@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -43,27 +43,31 @@ test('all distribution manifests carry the same version as package.json', () => 
   }
 });
 
-test('public distribution descriptions carry the same coverage contract', () => {
+test('the runtime header and the changelog name the same version', () => {
+  const version = versions[0][1];
+  const text = (p) => readFileSync(join(root, p), 'utf8');
+  assert.ok(text('skills/webmcpify/templates/webmcpify.ts').includes(` * webmcpify ${version} |`));
+  assert.ok(text('CHANGELOG.md').includes(`\n## [${version}]`));
+  assert.ok(text(`release/v${version}.md`).startsWith(`# webmcpify v${version}`));
+});
+
+test('all distribution manifests carry the same description, with the search phrase', () => {
   const [, reference] = descriptions[0];
   for (const [file, description] of descriptions) {
     assert.equal(description, reference, `${file} description must equal package.json`);
   }
-  assert.match(reference, /WebMCP agent skill/);
-  assert.match(reference, /curated core coverage/);
-  assert.match(reference, /route-by-route parity/);
+  assert.match(reference, /^WebMCP agent skill/);
+  const skill = readFileSync(join(root, 'skills/webmcpify/SKILL.md'), 'utf8');
+  const front = skill.match(/^---\n([\s\S]*?)\n---\n/)[1];
+  const description = front.match(/^description: (.*)$/m)[1];
+  assert.match(description, /^WebMCP agent skill/);
+  assert.doesNotMatch(description, /: /, 'an unquoted YAML value must not contain ": "');
 });
 
-test('the v0.5.0 contract carries the consequential-action hint end to end', () => {
-  const typeTemplate = readFileSync(join(root, 'skills/webmcpify/templates/webmcp.d.ts'), 'utf8');
-  const skill = readFileSync(join(root, 'skills/webmcpify/SKILL.md'), 'utf8');
-  const security = readFileSync(join(root, 'skills/webmcpify/references/security.md'), 'utf8');
-  const verify = readFileSync(join(root, 'skills/webmcpify/templates/webmcp.spec.ts'), 'utf8');
-  for (const [file, content] of [
-    ['webmcp.d.ts', typeTemplate],
-    ['SKILL.md', skill],
-    ['security.md', security],
-    ['webmcp.spec.ts', verify],
-  ]) {
-    assert.match(content, /consequentialHint/, `${file} must carry consequentialHint`);
+test('every file the skill mentions exists', () => {
+  const skillDir = join(root, 'skills/webmcpify');
+  for (const doc of ['SKILL.md', 'references/patterns.md', 'references/checking.md', 'references/browsers.md']) {
+    const mentioned = readFileSync(join(skillDir, doc), 'utf8').matchAll(/\b(?:references|templates|scripts)\/[\w-]+(?:\.d)?\.(?:md|ts|js|mjs)\b/g);
+    for (const [path] of mentioned) assert.ok(existsSync(join(skillDir, path)), `${doc} mentions ${path}`);
   }
 });

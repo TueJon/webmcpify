@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" role="img" aria-labelledby="t d">
   <title id="t">webmcpify — the WebMCP agent skill</title>
-  <desc id="d">Make any web app agent-ready, verifiably: an agent calls typed tools that webmcpify registers in your existing app.</desc>
+  <desc id="d">An AI agent calls the functions search_products, add_to_cart and track_order that a web app offers.</desc>
   <style>
     .sans{font-family:'Familjen Grotesk','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif} .mono{font-family:'Spline Sans Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}
     .ink{fill:#14121c} .muted{fill:#555365} .pink{fill:#4c279f}
@@ -14,10 +14,10 @@
     <circle cx="23" cy="32" r="6" fill="#653ec7"/><circle cx="41" cy="32" r="6" fill="#653ec7"/>
   </g>
   <text x="118" y="95" class="sans ink" font-size="50" font-weight="700" letter-spacing="-1">webmcpify</text>
-  <text x="44" y="156" class="sans ink" font-size="25" font-weight="600">Make any web app agent-ready — verifiably.</text>
-  <text x="44" y="190" class="sans muted" font-size="16">The WebMCP agent skill for existing web apps: inventory,</text>
-  <text x="44" y="212" class="sans muted" font-size="16">approve, integrate, then verify every tool in real Chrome.</text>
-  <rect x="44" y="232" width="188" height="28" rx="14" fill="#ffffff" stroke="#d9d6e6"/><text x="138" y="250.5" text-anchor="middle" class="mono muted" font-size="12.5">document.modelContext</text><rect x="242" y="232" width="157" height="28" rx="14" fill="#ffffff" stroke="#d9d6e6"/><text x="320.5" y="250.5" text-anchor="middle" class="mono muted" font-size="12.5">zero dependencies</text><rect x="409" y="232" width="49" height="28" rx="14" fill="#ffffff" stroke="#d9d6e6"/><text x="433.5" y="250.5" text-anchor="middle" class="mono muted" font-size="12.5">MIT</text>
+  <text x="44" y="156" class="sans ink" font-size="25" font-weight="600">Add WebMCP to your web app.</text>
+  <text x="44" y="190" class="sans muted" font-size="16">A skill for your coding agent. It proposes tools, builds the</text>
+  <text x="44" y="212" class="sans muted" font-size="16">ones you approve and calls each one in a real Chrome.</text>
+  <rect x="44" y="232" width="165" height="28" rx="14" fill="#ffffff" stroke="#d9d6e6"/><text x="126.5" y="250.5" text-anchor="middle" class="mono muted" font-size="12.5">window.toolManager</text><rect x="219" y="232" width="142" height="28" rx="14" fill="#ffffff" stroke="#d9d6e6"/><text x="290" y="250.5" text-anchor="middle" class="mono muted" font-size="12.5">no dependencies</text><rect x="371" y="232" width="49" height="28" rx="14" fill="#ffffff" stroke="#d9d6e6"/><text x="395.5" y="250.5" text-anchor="middle" class="mono muted" font-size="12.5">MIT</text>
   <rect x="610" y="40" width="240" height="220" rx="8" fill="#ffffff" class="line"/>
   <line x1="610" y1="70" x2="850" y2="70" class="line"/>
   <circle cx="628" cy="55" r="4" class="line"/><circle cx="642" cy="55" r="4" class="line"/><circle cx="656" cy="55" r="4" class="line"/>
@@ -36,6 +36,6 @@
   <path class="flow" d="M900 161 C878 180 862 208 838 220"/><path class="head" d="M836 220 l9 -4.5 v9 z"/>
   <g transform="rotate(-8 826 251)">
     <rect x="770" y="236" width="112" height="30" rx="4" fill="#f8f7fd" stroke="#653ec7" stroke-width="2"/>
-    <text x="826" y="256" text-anchor="middle" class="mono pink" font-size="13" font-weight="700">VERIFIED ✓</text>
+    <text x="826" y="256" text-anchor="middle" class="mono pink" font-size="13" font-weight="700">CALLED ✓</text>
   </g>
 </svg>

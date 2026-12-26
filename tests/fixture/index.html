@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<title>Notes</title>
+<h1>Notes</h1>
+<ul id="notes"></ul>
+<form id="search" toolname="search_notes" tooldescription="Filters the notes by text." toolautosubmit>
+  <input name="text" required toolparamdescription="Text to look for"><button>Search</button>
+</form>
+<form id="send" action="/sent" toolname="send_note" tooldescription="Fills in the form. The user sends it.">
+  <input name="to" required toolparamdescription="Recipient"><button>Send</button>
+</form>
+<button id="clear">Clear</button>
+<script type="module">
+  import { registerTools } from '/webmcpify.js';
+  const notes = ['Milk', 'Bread'];
+  const list = document.querySelector('#notes');
+  const show = (text = '') => { list.innerHTML = ''; for (const n of notes.filter((n) => n.includes(text))) list.append(Object.assign(document.createElement('li'), { textContent: n })); };
+  show();
+  document.querySelector('#clear').onclick = () => { if (confirm('Sure?')) { notes.length = 0; show(); } };
+  document.querySelector('#search').addEventListener('submit', (event) => {
+    event.preventDefault();
+    show(event.target.text.value);
+    if (event.agentInvoked) event.respondWith(Promise.resolve({ shown: list.children.length }));
+  });
+  const tools = [{
+    name: 'add_note',
+    naturalLanguageProperties: {
+      description: 'Adds a note to the list.',
+      inputSchema: { type: 'object', properties: { text: { type: 'string' }, colour: { enum: ['red', 'blue'] } }, required: ['text'], additionalProperties: false },
+      outputSchema: {},
+      annotations: { effectHint: 'modifies' },
+    },
+    async execute({ text }, { signal }) {
+      if (!text.trim()) throw new Error('The note must not be empty.');
+      notes.push(text); show();
+      return { count: notes.length, cancellable: signal instanceof AbortSignal };
+    },
+  }, {
+    name: 'say_nothing',
+    naturalLanguageProperties: { description: 'Returns nothing.', inputSchema: { type: 'object' }, outputSchema: {} },
+    execute() {},
+  }];
+  // What React's Strict Mode does: register, remove, register again at once.
+  registerTools(tools)();
+  const remove = registerTools(tools);
+  window.registered = remove.ready;
+  window.remove = remove;
+  window.registerAgain = () => { const errors = []; return registerTools(tools, (e) => errors.push(e.name)).ready.then((ok) => ({ ok, errors })); };
+</script>
+</html>
