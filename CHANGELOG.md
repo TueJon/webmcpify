@@ -6,7 +6,7 @@ reconstruct them from git history.
 
 ## [Unreleased]
 
-## [0.8.0] — unreleased
+## [0.8.0] — December 2026
 
 The skill was rebuilt. It does the same job with about a sixth of the text.
 
