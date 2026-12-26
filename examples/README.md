@@ -2,7 +2,8 @@
 
 On 26 December 2026 a coding agent (Claude Sonnet 5.6) was given the skill and an app
 it did not know. It was told where Chrome is, to keep a log, and at the approval step "approve
-everything that follows your rules". The patches are what it left behind, without the copied `webmcpify.js`.
+everything that follows your rules". That shortcut was for the test: in real use you approve
+tools that change data on a server one by one. The patches are what it left behind, without the copied `webmcpify.js`.
 
 | | [todo-react.patch](todo-react.patch) | [flaskr.patch](flaskr.patch) |
 |---|---|---|
@@ -13,6 +14,7 @@ everything that follows your rules". The patches are what it left behind, withou
 | Changes to existing files | 11 lines added | 18 added, 7 removed |
 | New code | 93 lines | 20 lines |
 | Time until all tools passed | 2 minutes | 3 minutes |
+| Tokens used by the agent | 63,000 | 70,000 |
 
 Afterwards all eight tools were called again in Chrome 156.0.8078.47 and 159.0.8154.112
 (`document.modelContext`) and in Chrome for Testing 162.0.8240.0 (`window.toolManager`).
@@ -36,7 +38,8 @@ node /path/to/webmcpify/skills/webmcpify/scripts/check.mjs webmcp.check.mjs
 ```
 
 For the blog, apply the patch in `examples/tutorial` with `git apply --directory=examples/tutorial`
-and copy `webmcpify.js` to `flaskr/static/`.
+and copy `webmcpify.js` to `flaskr/static/`. Its checks create an account and posts, so use a fresh
+database (`flask --app flaskr init-db`) and throw it away afterwards.
 
 The patches change code of their projects and are under the licenses of those projects:
 MPL 2.0 (todo-react) and BSD 3-Clause (Flask).

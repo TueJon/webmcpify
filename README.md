@@ -74,7 +74,7 @@ Chrome/162.0.8240.0, window.toolManager, 2026-12-26
 - Your tools are written in the shape of the current draft (`window.toolManager`).
 - One [small file](skills/webmcpify/templates/webmcpify.ts) translates them for today's Chrome, checks
   the input and does nothing in browsers without WebMCP. Once all browsers you care about have the
-  final API, you delete it.
+  final API, you can register the tools directly and delete it.
 - No package is added to your app.
 
 ## What it will not do
