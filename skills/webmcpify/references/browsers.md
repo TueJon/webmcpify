@@ -13,7 +13,7 @@ before you tell the user anything about support.
 | Chrome 162 | Planned to ship `window.toolManager` (stable on 2 February 2027). The team asked for approval on 23 December. No approval had been published. |
 | Firefox | Mozilla's position is "positive" since 16 December. Nothing implemented. |
 | Safari | WebKit opposes the proposal. |
-| Agents that call tools | ChatGPT desktop app, in its built-in browser ("Site tools"). Opera AI. Brave Leo is announced for January 2027. |
+| Agents that call tools | ChatGPT and Codex in the built-in browser of the ChatGPT desktop app ("Site tools"). Opera AI. Brave Leo is announced for January 2027. |
 
 **Use is close to zero.** Chrome counted on 24 December that 0.96 % of page loads
 register a tool and 0.000005 % call one through the page API. Built-in agents may not be
