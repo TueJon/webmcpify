@@ -144,11 +144,16 @@ function createPage({ send, on }, origin) {
       await sleep(20);
     }
   };
-  page.goto = (path) => page.navigates(async () => {
-    const { errorText, loaderId } = await send('Page.navigate', { url: new URL(path, origin).href });
-    if (errorText) throw new Error(`${new URL(path, origin)}: ${errorText}`);
-    if (!loaderId) await send('Page.reload'); // only the part after # changed
-  });
+  const navigate = async (url) => {
+    const { errorText } = await send('Page.navigate', { url });
+    if (errorText) throw new Error(`${url}: ${errorText}`);
+  };
+  page.goto = async (path) => {
+    const url = new URL(path, origin).href;
+    // From the same page, an address that differs only after the # would load nothing.
+    if (url.includes('#')) await page.navigates(() => navigate('about:blank'));
+    await page.navigates(() => navigate(url));
+  };
   page.url = () => page.eval(() => location.pathname + location.search + location.hash);
   page.text = (selector = 'body') => page.eval((s) => document.querySelector(s)?.innerText ?? null, selector);
   page.click = async (selector) => {
