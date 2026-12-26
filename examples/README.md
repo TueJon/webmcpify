@@ -33,7 +33,9 @@ call them through the same browser API. Two small apps say little about large on
 git clone https://github.com/mdn/todo-react && cd todo-react
 git checkout 5318efd && git apply /path/to/webmcpify/examples/todo-react.patch
 cp /path/to/webmcpify/skills/webmcpify/templates/webmcpify.js src/
-npm install && npx vite --port 3000 &
+npm install
+npx vite --port 3000 &
+until curl -s -o /dev/null http://localhost:3000; do sleep 1; done
 node /path/to/webmcpify/skills/webmcpify/scripts/check.mjs webmcp.check.mjs
 ```
 
