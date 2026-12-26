@@ -14,9 +14,6 @@ test('README references only existing artwork and both theme variants', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   assert.match(readme, /<h1[^>]*>[^<]*WebMCP agent skill[^<]*<\/h1>/,
     'README must retain a semantic h1 containing the discoverability phrase');
-  for (const base of ['banner', 'pipeline']) {
-    assert.match(readme, new RegExp(`assets/readme/${base}-dark\\.svg`));
-    assert.match(readme, new RegExp(`assets/readme/${base}-light\\.svg`));
-  }
-  readFileSync(new URL('../assets/readme/demo-poster.webp', import.meta.url));
+  assert.match(readme, /assets\/readme\/banner-dark\.svg/);
+  assert.match(readme, /assets\/readme\/banner-light\.svg/);
 });

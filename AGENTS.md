@@ -1,44 +1,27 @@
-# webmcpify — for agents reading this repo
+# webmcpify, for agents in this repository
 
-This repository IS an agent skill. If a user asked you to "webmcpify" a project or
-make it agent-ready with WebMCP, do not explore this repo further — read and follow
-[`skills/webmcpify/SKILL.md`](skills/webmcpify/SKILL.md) inside the **target**
-project's working directory.
+This repository is an agent skill. If a user asked you to add WebMCP to a project, read
+[`skills/webmcpify/SKILL.md`](skills/webmcpify/SKILL.md) and work in **that** project, not here.
 
-Quick facts:
+## When you change the skill
 
-- The pipeline: DETECT → INVENTORY (loop) → human manifest approval → INTEGRATE
-  (loop) → VERIFY (loop) → HEAL (loop) → AUDIT + report. Invocation modes
-  (`inventory` / `integrate` / `verify` / `status` / `full`) run subsets — see
-  SKILL.md §Invocation modes.
-- All state persists in `.webmcpify/manifest.json` (Manifest v4) in the target
-  repo — resume from it if it exists. Terminal tool statuses: `verified`,
-  `skipped`, `rejected`.
-- Coverage is explicit: `curated` produces a reviewed route→tool map; `parity`
-  produces a per-route interactive-element census. Neither mode may infer coverage
-  from a raw tool count.
-- `skills/webmcpify/templates/` contains everything you vendor into target
-  projects (runtime TS + JS, ambient types, Playwright spec) — the skill directory
-  is self-contained; nothing outside it is needed at run time.
-- Hard rules live in SKILL.md "Ground rules" — zero unrelated changes (baseline-
-  aware), read-only tools first, server as the only trust boundary, spec-shaped
-  API usage, commits opt-in.
+- **Keep it small.** Version 0.8 removed about 80 % because it cost users time and
+  changed no result. Before adding a rule, show the run in which its absence did harm.
+- **Try it on an app** you did not write, with an agent that only has the skill. Reports of what worked
+  belong in `examples/`, with date, commit and Chrome version.
+- `templates/webmcpify.ts` is the source, `webmcpify.js` is built: `npm run build`.
+  Neither may need a package. The MIT header stays, because the file is copied into other projects.
+- All manifests carry the same version and description: `package.json`, `skill.json`,
+  `.claude-plugin/`, `.cursor-plugin/`, `gemini-extension.json`. The runtime header names the version too.
+- `npm run check` runs types and tests, including a real Chrome. Set `CHROME_NEXT` to Chrome 162 or
+  newer to cover the current draft as well. CI covers only the installed Chrome.
+- WebMCP changes often. `references/browsers.md` carries a date: check the
+  [draft](https://webmachinelearning.github.io/webmcp/), [Chrome's update log](https://developer.chrome.com/docs/ai/webmcp/updates)
+  and Chromium's `third_party/blink/renderer/core/script_tools/*.idl` before you change it.
+  Draft and Chromium differ at times. Then support both and say so.
 
-When editing this repo itself: keep SKILL.md token-efficient (details belong in
-`references/`), keep the runtime dependency-free and the TS/JS variants in sync,
-keep every distribution manifest (`.claude-plugin/`, `.cursor-plugin/`,
-`gemini-extension.json`, `package.json`) at the same version, and re-check API
-claims against https://webmachinelearning.github.io/webmcp/ and
-https://developer.chrome.com/docs/ai/webmcp — the surface is in flux.
+Two things matter for being found:
 
-Two discoverability constraints, both load-bearing:
-
-- **Keep the phrase "WebMCP agent skill" in the SKILL.md `description`, the
-  `package.json`/`skill.json` descriptions and the README `<h1>`.** `webmcpify` is a
-  coined single token that matches neither `webmcp` nor `agent skill` in search, and
-  these strings are exactly what marketplaces and search engines display. Dropping the
-  phrase is why one directory invented "Antigravity agent skill" and another filed the
-  skill as an "MCP Server".
-- **The SKILL.md frontmatter is plain YAML**: no `: ` inside an unquoted scalar (use an
-  em dash or "that"), or every consumer's parser breaks. The `description` already
-  contains double quotes, so it cannot simply be wrapped in quotes either.
+- The phrase "WebMCP agent skill" stays in the `description` of `SKILL.md`, in the manifests and in the
+  `<h1>` of the README. `webmcpify` alone matches neither "webmcp" nor "agent skill" in a search.
+- The front matter of `SKILL.md` is plain YAML: no `: ` inside the description.
