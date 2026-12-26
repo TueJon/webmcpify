@@ -9,6 +9,7 @@
  * --plain  leaves WebMCP off and lists script errors on the pages, to see that
  *          visitors without WebMCP notice nothing. Calls no tools.
  * --headed shows the browser window
+ * --no-sandbox  needed as root, for example in a container. Only for your own app.
  *
  * Needs Node 22 and Chrome, nothing else. CHROME_PATH picks another Chrome.
  * The browser gets an empty temporary profile. No call is ever repeated.
@@ -40,21 +41,31 @@ function findChrome() {
 }
 
 /** Starts Chrome and returns a function that sends DevTools commands to one tab. */
-async function launch({ next, plain, headed }) {
+async function launch({ next, plain, headed, 'no-sandbox': unprotected }) {
+  if (process.getuid?.() === 0 && !unprotected) throw new Error('Chrome does not run as root. Use another user, or --no-sandbox in a container.');
   const profile = mkdtempSync(join(tmpdir(), 'webmcp-check-'));
   const chrome = spawn(findChrome(), [
     `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check',
-    ...(plain ? [] : ['--enable-features=WebMCP,WebMCPTesting']), ...(next ? ['--enable-blink-features=WebMCPv2'] : []),
+    plain ? '--disable-features=WebMCP,WebMCPTesting' : '--enable-features=WebMCP,WebMCPTesting', ...(next ? ['--enable-blink-features=WebMCPv2'] : []),
     ...(headed ? [] : ['--headless=new', '--window-size=1280,900']),
-    ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), 'about:blank',
+    ...(unprotected ? ['--no-sandbox'] : []), 'about:blank',
   ], { stdio: 'ignore' });
   let failure;
   chrome.on('error', (error) => { failure = error; });
   const exited = new Promise((done) => { chrome.on('exit', done); chrome.on('error', done); });
+  let send;
   const close = async () => {
+    const quit = new Promise((done) => { setTimeout(done, 3000).unref(); });
+    // Asked to close, Chrome also ends its helper processes, which write to the profile.
+    send?.('Browser.close').catch(() => {});
+    if (!send) chrome.kill();
+    await Promise.race([exited, quit]);
     chrome.kill();
-    await Promise.race([exited, new Promise((done) => { setTimeout(done, 3000).unref(); })]);
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    try {
+      rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    } catch (error) {
+      console.error(`Could not remove the temporary profile: ${error.message}`);
+    }
   };
   try {
     const portFile = join(profile, 'DevToolsActivePort');
@@ -84,7 +95,7 @@ async function launch({ next, plain, headed }) {
       if (message.error) fail(new Error(message.error.message)); else done(message.result);
     };
     socket.onclose = () => { for (const { fail } of waiting.values()) fail(new Error('Chrome closed the connection')); };
-    const send = (method, params = {}) => new Promise((done, fail) => {
+    send = (method, params = {}) => new Promise((done, fail) => {
       waiting.set(++id, { done, fail });
       socket.send(JSON.stringify({ id, method, params }));
     });
@@ -134,8 +145,9 @@ function createPage({ send, on }, origin) {
     }
   };
   page.goto = (path) => page.navigates(async () => {
-    const { errorText } = await send('Page.navigate', { url: new URL(path, origin).href });
+    const { errorText, loaderId } = await send('Page.navigate', { url: new URL(path, origin).href });
     if (errorText) throw new Error(`${new URL(path, origin)}: ${errorText}`);
+    if (!loaderId) await send('Page.reload'); // only the part after # changed
   });
   page.url = () => page.eval(() => location.pathname + location.search + location.hash);
   page.text = (selector = 'body') => page.eval((s) => document.querySelector(s)?.innerText ?? null, selector);
@@ -179,7 +191,7 @@ const CALL = async (name, input) => {
   const tool = globalThis.__webmcpTools.find((t) => t.name === name);
   try {
     const value = tool.execute ? await tool.execute(input) : await document.modelContext.executeTool(tool, input);
-    return { value: value ?? null };
+    return { value: value ?? null, trial: !tool.execute };
   } catch (error) {
     return { error: error.message };
   }
@@ -198,17 +210,20 @@ function createTool(page, name) {
     }
   };
   /** Resolves to { value }, { error } or, if the call left the page, { value: null }. */
+  let calls = 0;
   const start = async (input = {}) => {
     await find();
+    calls += 1;
     let timer;
     const late = new Promise((_, fail) => { timer = setTimeout(() => fail(new Error(`No result after ${LIMIT / 1000} s`)), LIMIT); });
-    const outcome = Promise.race([page.eval(CALL, name, input), late]).then(({ value, error }) => {
+    const outcome = Promise.race([page.eval(CALL, name, input), late]).then(({ value, error, trial }) => {
       if (error !== undefined) return { error };
+      if (!trial) return { value };
       let result = value;
       // The origin trial returns results as JSON text.
       if (typeof result === 'string') try { result = JSON.parse(result); } catch { /* plain text */ }
       // How templates/webmcpify hands over an error in the origin trial.
-      if (result && typeof result === 'object' && Object.keys(result).join() === 'error') return { error: result.error };
+      if (result && typeof result === 'object' && Object.keys(result).join() === 'toolError') return { error: result.toolError };
       return { value: result };
     }, (error) => {
       if (/navigated|context was destroyed|Cannot find context/i.test(error.message)) return { value: null };
@@ -223,6 +238,7 @@ function createTool(page, name) {
   };
   return {
     find,
+    called: () => calls > 0,
     /** Calls the tool and returns its result. Fails if the tool fails. */
     call: async (input) => finish(await (await start(input)).outcome),
     /** Calls the tool, expects it to fail and returns the message. */
@@ -242,9 +258,10 @@ function createTool(page, name) {
 async function main() {
   const { values: options, positionals: [file] } = parseArgs({
     allowPositionals: true,
-    options: { url: { type: 'string' }, only: { type: 'string' }, next: { type: 'boolean' }, plain: { type: 'boolean' }, headed: { type: 'boolean' } },
+    options: { url: { type: 'string' }, only: { type: 'string' }, next: { type: 'boolean' }, plain: { type: 'boolean' }, headed: { type: 'boolean' }, 'no-sandbox': { type: 'boolean' } },
   });
   if (!file) throw new Error('Usage: node check.mjs <checks file> [--url <origin>] [--only <tool>] [--next | --plain] [--headed]');
+  if (options.next && options.plain) throw new Error('--next and --plain exclude each other');
   const { default: config } = await import(pathToFileURL(resolve(file)).href);
   const origin = options.url ?? config.url;
   const names = Object.keys(config.tools).filter((name) => !options.only || name === options.only);
@@ -263,6 +280,8 @@ async function main() {
     await page.goto('/');
     const api = await page.eval(() => (globalThis.toolManager ? 'window.toolManager' : document.modelContext ? 'document.modelContext' : 'no WebMCP'));
     console.log(`${chrome.version}, ${api}, ${origin}, ${new Date().toISOString().slice(0, 10)}`);
+    if (options.next && api !== 'window.toolManager') throw new Error('--next needs Chrome 162 or newer. Set CHROME_PATH.');
+    if (options.plain && api !== 'no WebMCP') throw new Error('This Chrome has WebMCP switched on. --plain needs one without it.');
     await config.setup?.(page);
 
     const seen = new Map();
@@ -285,7 +304,9 @@ async function main() {
         const tool = createTool(page, name);
         await tool.find();
         for (const other of await page.eval(LIST)) seen.set(other.name, at);
-        await check({ ...tool, page });
+        const { called, ...given } = tool;
+        await check({ ...given, page });
+        if (!called()) throw new Error('The check never called the tool');
         if (page.errors.length) throw new Error(`Script error on the page: ${page.errors[0]}`);
         report(true, name, `${at}  ${Date.now() - began} ms`);
       } catch (error) {

@@ -42,9 +42,13 @@ Measured in Chrome 156.0.8078.47, 159.0.8154.112, 161.0.8219.4 and, for the new 
 | Hints | `readOnlyHint`, `consequentialHint`, `untrustedContentHint` | `effectHint`, `outputTrustHint`, `audienceHint` |
 | Remove | signal in the second argument | the draft says second argument, Chromium 162.0.8240 takes it as member of the tool |
 | Result for the caller | JSON text | JSON value |
-| Error in `execute` | message is lost | message arrives |
+| Error in `execute` | message is lost, so the runtime returns `{ toolError: "…" }` | message arrives |
 | Find tools | `getTools()` | `new ToolSource(window).tools` |
 | Input that violates the schema | reaches `execute` | reaches `execute` |
+
+**Tested from Chrome 156.** Chrome 149 had the API on `navigator` and Chrome 150 took text as
+input. The runtime registers nothing in 149, which does no harm, and the check script does not work
+with either. Browsers update themselves, so this hardly concerns visitors.
 
 `templates/webmcpify` levels these differences on the page's side, `scripts/check.mjs`
 on the caller's side. Never use `getTools`, `ToolSource` or `execute` on tools in the app itself.

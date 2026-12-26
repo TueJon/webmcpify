@@ -48,9 +48,9 @@ A real `<form>` becomes a tool through attributes. No JavaScript needed:
 
 Every page load starts from zero, so register per page: only the pages that show
 the list load the script with the list tools. Read what is on the page from the
-page. If the server knows more than the page shows, hand it over in the template,
-as `data-` attributes or `<script type="application/json">`, escaped by the
-template engine. Do not add an endpoint for it.
+page. If a tool needs an id or a link that is not in the page, add that one value in the
+template as a `data-` attribute, escaped by the template engine. Never put whole records
+there, and nothing the user could not see on screen. Do not add an endpoint for it.
 
 ## React
 
@@ -81,6 +81,9 @@ function useTools(handlers) {
 - An input with `defaultValue` or `defaultChecked` ignores later state. There a tool
   has to use the control itself (`element.click()`), or the page shows the old value. If
   the control is not on screen at the moment, call the handler.
+
+In TypeScript, name the type of the input. The runtime has checked it by then:
+`execute({ name }: { name: string }) { … }`
 
 ## Other frameworks
 

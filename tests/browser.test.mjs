@@ -48,15 +48,20 @@ describe('in Chrome', { concurrency: true }, () => {
       assert.match(output, /✗ add_note[^✗]*The tool failed: "text" is required/);
       assert.match(output, /✗ say_nothing[^✗]*Expected an error/);
       assert.match(output, /✗ missing_tool[^✗]*Not registered here/);
-      assert.match(output, /✗ search_notes[^✗]*there is no check for it/);
+      assert.match(output, /✗ search_notes[^✗]*never called the tool/);
       assert.match(output, /✗ send_note[^✗]*there is no check for it/);
       assert.match(output, /5 failed/);
     });
   }
+  if (process.env.CHROME_NEXT) test('--next refuses a Chrome without window.toolManager', async () => {
+    const { code, output } = await run('fixture/webmcp.check.mjs', ['--next']);
+    assert.equal(code, 2, output);
+    assert.match(output, /needs Chrome 162/);
+  });
   test('--plain opens each page once without WebMCP', async () => {
     const { code, output } = await run('fixture/webmcp.check.mjs', ['--plain']);
     assert.equal(code, 0, output);
     assert.match(output, /no WebMCP/);
-    assert.equal(output.match(/✓/g).length, 1, output);
+    assert.equal(output.match(/✓/g).length, 2, output);
   });
 });

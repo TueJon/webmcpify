@@ -41,10 +41,10 @@ test('prefers window.toolManager and passes the signal in both places', async ()
 
 test('translates metadata and hints for the origin trial', async () => {
   globalThis.document = { modelContext: fake() };
-  const hints = [undefined, { effectHint: 'none', outputTrustHint: 'untrusted' }, { effectHint: 'modifies' }, { effectHint: 'consequential' }];
+  const hints = [undefined, { effectHint: 'none', outputTrustHint: 'untrusted' }, { effectHint: 'modifies', audienceHint: 'developer' }, { effectHint: 'consequential' }];
   await registerTools(hints.map((hint) => tool({}, hint))).ready;
-  const seen = document.modelContext.calls.map(([{ annotations: a }]) => [a.readOnlyHint, a.consequentialHint, a.untrustedContentHint]);
-  assert.deepEqual(seen, [[false, false, false], [true, false, true], [false, false, false], [false, true, false]]);
+  const seen = document.modelContext.calls.map(([{ annotations: a }]) => [a.readOnlyHint, a.consequentialHint, a.untrustedContentHint, a.debugging]);
+  assert.deepEqual(seen, [[false, false, false, false], [true, false, true, false], [false, false, false, true], [false, true, false, false]]);
   const [{ title, description, outputSchema, naturalLanguageProperties }] = document.modelContext.calls[0];
   assert.deepEqual([title, description, outputSchema, naturalLanguageProperties], ['T', 'D', { type: 'object' }, undefined]);
 });
@@ -88,6 +88,7 @@ test('checks input before execute and tells the browser', async () => {
   await assert.rejects(execute(), { message: '"n" is required.' });
   await assert.rejects(execute({ n: 1.5, s: 2, list: {} }), { message: '"n" must be of type integer; "s" must be of type string or null; "list" must be of type array.' });
   await assert.rejects(execute({ n: 1, s: 2, toString: 1 }), { message: '"s" must be of type string or null.' });
+  await assert.rejects(execute([1]), { message: 'The input must be an object.' });
   assert.equal(inputs.length, 1);
 });
 
@@ -95,6 +96,6 @@ test('hands errors to the origin trial as a result, but not a cancellation', asy
   globalThis.document = { modelContext: fake() };
   await registerTools([tool({ execute: () => { throw new Error('Closed on Sundays.'); } })]).ready;
   const { execute } = document.modelContext.calls[0][0];
-  assert.deepEqual(await execute({}), { error: 'Closed on Sundays.' });
+  assert.deepEqual(await execute({}), { toolError: 'Closed on Sundays.' });
   await assert.rejects(execute({}, { signal: AbortSignal.abort() }), /Closed/);
 });

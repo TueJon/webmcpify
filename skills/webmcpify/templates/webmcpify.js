@@ -18,7 +18,8 @@
  *
  * Tools are written in the shape of the current WebMCP draft (window.toolManager).
  * This file registers them there, or on the older document.modelContext of Chrome's
- * origin trial. Once every browser you care about has window.toolManager, delete it.
+ * origin trial, and checks the input. Once every browser you care about has
+ * window.toolManager, you can call its registerTool() directly and delete this file.
  */
 /** Registers all tools or none. Does nothing in browsers without WebMCP. */
 export function registerTools(tools, onError = (error) => console.error('WebMCP tools were not registered:', error)) {
@@ -41,6 +42,7 @@ export function registerTools(tools, onError = (error) => console.error('WebMCP 
         readOnlyHint: annotations?.effectHint === 'none',
         consequentialHint: annotations?.effectHint === 'consequential',
         untrustedContentHint: annotations?.outputTrustHint === 'untrusted',
+        debugging: annotations?.audienceHint === 'developer',
       },
       execute: reportingErrors(checked(tool)),
     }, { signal });
@@ -59,14 +61,16 @@ export function registerTools(tools, onError = (error) => console.error('WebMCP 
 function checked(tool) {
   const { properties = {}, required = [], additionalProperties } = tool.naturalLanguageProperties.inputSchema;
   return async (input = {}, options) => {
-    const problems = required.filter((name) => input[name] === undefined).map((name) => `"${name}" is required`);
+    if (!isType(input, 'object'))
+      throw new TypeError('The input must be an object.');
+    const problems = required.filter((name) => !Object.hasOwn(input, name) || input[name] === undefined).map((name) => `"${name}" is required`);
     for (const [name, value] of Object.entries(input)) {
       const rule = Object.hasOwn(properties, name) ? properties[name] : undefined;
       if (!rule) {
         if (additionalProperties === false)
           problems.push(`"${name}" is not a parameter`);
       }
-      else if (rule.enum && !rule.enum.includes(value)) {
+      else if (rule.enum && !rule.enum.some((option) => option === value || (typeof option === 'object' && option !== null))) {
         problems.push(`"${name}" must be one of ${rule.enum.join(', ')}`);
       }
       else if (rule.type && ![rule.type].flat().some((type) => isType(value, type))) {
@@ -99,7 +103,7 @@ function reportingErrors(execute) {
     catch (error) {
       if (options?.signal?.aborted)
         throw error;
-      return { error: error instanceof Error ? error.message : String(error) };
+      return { toolError: error instanceof Error ? error.message : String(error) };
     }
   };
 }

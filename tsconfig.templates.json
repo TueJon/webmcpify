@@ -13,6 +13,7 @@
     "skipLibCheck": false
   },
   "files": [
-    "skills/webmcpify/templates/webmcpify.ts"
+    "skills/webmcpify/templates/webmcpify.ts",
+    "tests/typing.ts"
   ]
 }
