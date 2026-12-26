@@ -6,6 +6,28 @@ reconstruct them from git history.
 
 ## [Unreleased]
 
+## [0.8.0] — December 2026
+
+The skill was rebuilt. It does the same job with about a sixth of the text.
+
+- **Current API.** Tools are written in the shape of the draft of 24 December 2026
+  (`window.toolManager`, `naturalLanguageProperties`, `effectHint`). The runtime translates
+  them for the origin trial, tested from Chrome 156. It passes the abort signal both ways
+  that exist: as second argument (draft) and as member of the tool (Chromium 162.0.8240).
+- **New check script** `scripts/check.mjs`. It needs Node 22 and Chrome and replaces the
+  Playwright template, its compatibility helper and the install recipe. It also works
+  headless; the old rule "headed only" was outdated.
+- **`WEBMCP.md`** in the target repository replaces `.webmcpify/manifest.json` and `report.md`.
+- The runtime compares input with the schema, because browsers do not, and hands error
+  messages to agents in the origin trial, which otherwise replaces them.
+- Removed: the mutation journal, the Workbench, parity mode, the discovery layer
+  (`/.well-known/webmcp`), `dispatchAndWait`, `singleFlight`, `createToolScope`, `exposedTo`,
+  the fallback to `navigator.modelContext` and support for JSON text as input (Chrome 150).
+- The recording of a scripted demo and the `proof/` folder are gone.
+- Includes the ToolManager work from pull request #33 and the schema fix from #31.
+
+Moving from 0.7: `skills/webmcpify/references/patterns.md`, last section.
+
 ## [0.7.2] — 2026-11-30
 
 - Preserve original opaque Tool handles during Workbench execution; explicitly

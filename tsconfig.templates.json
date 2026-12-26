@@ -1,17 +1,19 @@
 {
   "compilerOptions": {
     "strict": true,
-    "lib": ["DOM", "ES2020"],
+    "lib": [
+      "DOM",
+      "ES2022"
+    ],
     "types": [],
-    "target": "ES2020",
-    "module": "ES2020",
+    "target": "ES2022",
+    "module": "ESNext",
     "moduleResolution": "bundler",
     "noEmit": true,
     "skipLibCheck": false
   },
   "files": [
     "skills/webmcpify/templates/webmcpify.ts",
-    "skills/webmcpify/templates/webmcp.d.ts",
-    "tests/output-schema-usage.ts"
+    "tests/typing.ts"
   ]
 }
