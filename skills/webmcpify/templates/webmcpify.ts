@@ -18,7 +18,8 @@
  *
  * Tools are written in the shape of the current WebMCP draft (window.toolManager).
  * This file registers them there, or on the older document.modelContext of Chrome's
- * origin trial. Once every browser you care about has window.toolManager, delete it.
+ * origin trial, and checks the input. Once every browser you care about has
+ * window.toolManager, you can call its registerTool() directly and delete this file.
  */
 
 /** The part of JSON Schema that is checked before execute() runs. */
@@ -48,7 +49,7 @@ export interface WebMCPTool {
     };
   };
   /** Return a JSON value. Throw an Error to tell the agent what went wrong. */
-  execute(input: never, options: { signal: AbortSignal }): unknown;
+  execute(input: Record<string, unknown>, options: { signal: AbortSignal }): unknown;
 }
 
 interface BrowserApi {
@@ -88,6 +89,7 @@ export function registerTools(
         readOnlyHint: annotations?.effectHint === 'none',
         consequentialHint: annotations?.effectHint === 'consequential',
         untrustedContentHint: annotations?.outputTrustHint === 'untrusted',
+        debugging: annotations?.audienceHint === 'developer',
       },
       execute: reportingErrors(checked(tool)),
     }, { signal });
@@ -113,12 +115,13 @@ type Execute = (input?: Record<string, unknown>, options?: { signal: AbortSignal
 function checked(tool: WebMCPTool): Execute {
   const { properties = {}, required = [], additionalProperties } = tool.naturalLanguageProperties.inputSchema;
   return async (input = {}, options) => {
-    const problems = required.filter((name) => input[name] === undefined).map((name) => `"${name}" is required`);
+    if (!isType(input, 'object')) throw new TypeError('The input must be an object.');
+    const problems = required.filter((name) => !Object.hasOwn(input, name) || input[name] === undefined).map((name) => `"${name}" is required`);
     for (const [name, value] of Object.entries(input)) {
       const rule = Object.hasOwn(properties, name) ? properties[name] : undefined;
       if (!rule) {
         if (additionalProperties === false) problems.push(`"${name}" is not a parameter`);
-      } else if (rule.enum && !rule.enum.includes(value)) {
+      } else if (rule.enum && !rule.enum.some((option) => option === value || (typeof option === 'object' && option !== null))) {
         problems.push(`"${name}" must be one of ${rule.enum.join(', ')}`);
       } else if (rule.type && ![rule.type].flat().some((type) => isType(value, type))) {
         problems.push(`"${name}" must be of type ${[rule.type].flat().join(' or ')}`);
@@ -126,7 +129,7 @@ function checked(tool: WebMCPTool): Execute {
     }
     if (problems.length) throw new TypeError(`${problems.join('; ')}.`);
     // Chrome before 153 passes no options.
-    return (await tool.execute(input as never, options ?? { signal: new AbortController().signal })) ?? null;
+    return (await tool.execute(input, options ?? { signal: new AbortController().signal })) ?? null;
   };
 }
 
@@ -145,7 +148,7 @@ function reportingErrors(execute: Execute): Execute {
       return await execute(input, options);
     } catch (error) {
       if (options?.signal?.aborted) throw error;
-      return { error: error instanceof Error ? error.message : String(error) };
+      return { toolError: error instanceof Error ? error.message : String(error) };
     }
   };
 }

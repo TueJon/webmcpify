@@ -54,8 +54,11 @@ The tool must be registered on the page `at`, before `check` starts. If the addr
 only known after `setup` created something, use a function: ``at: () => `/${id}/edit` ``.
 Paths start at the host: with the app under `/shop/`, write `/shop/orders`.
 
-The script also fails if a page registers a tool that has no check, or if the page
-throws a script error. It never repeats a call.
+The script also fails if a check never calls its tool, if a page registers a tool that has
+no check, or if the page throws a script error. It never repeats a call.
+
+`setup` also runs with `--plain`, but the checks do not. If it creates records, use a
+database you can throw away, and do so after a failed run as well.
 
 ## A form that waits for a person
 
@@ -90,7 +93,7 @@ Worth doing once per app, if the user is fine with the download.
 
 | Message | Usual cause |
 |---|---|
-| `This page has no WebMCP` | Neither https nor localhost, or Chrome older than 149 |
+| `This page has no WebMCP` | Neither https nor localhost, or an old Chrome (the script is tested from 156) |
 | `Not registered here` | Script not loaded on this page, wrong `at`, user not logged in, or an error in the console: run with `--headed` |
 | `Duplicate tool name` in the console | Two modules register the same name, or a view registers again without having removed its tools |
 | `No result after 15 s` | The form waits for a click (`start`), or `execute` waits for something that never happens |

@@ -32,8 +32,10 @@ export default {
       },
     },
     search_notes: {
+      at: '/#/search',
       async check({ call, page }) {
         assert.deepEqual(await call({ text: 'Mi' }), { shown: 1 });
+        assert.equal(await page.url(), '/#/search');
         assert.equal(await page.text('#notes'), 'Milk');
       },
     },

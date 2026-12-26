@@ -12,7 +12,7 @@ The skill was rebuilt. It does the same job with about a sixth of the text.
 
 - **Current API.** Tools are written in the shape of the draft of 24 December 2026
   (`window.toolManager`, `naturalLanguageProperties`, `effectHint`). The runtime translates
-  them for the origin trial in Chrome 149 to 161. It passes the abort signal both ways
+  them for the origin trial, tested from Chrome 156. It passes the abort signal both ways
   that exist: as second argument (draft) and as member of the tool (Chromium 162.0.8240).
 - **New check script** `scripts/check.mjs`. It needs Node 22 and Chrome and replaces the
   Playwright template, its compatibility helper and the install recipe. It also works
