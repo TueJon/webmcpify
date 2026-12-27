@@ -1,0 +1,228 @@
+diff --git a/WEBMCP.md b/WEBMCP.md
+new file mode 100644
+index 0000000..7f06331
+--- /dev/null
++++ b/WEBMCP.md
+@@ -0,0 +1,20 @@
++# WebMCP tools
++
++| Tool | What it does | Effect | Uses | Approved | Checked |
++|---|---|---|---|---|---|
++| `show_tasks` | Returns the tasks with their ids; optionally switches the list to All, Active or Completed | changes the view | filter buttons (`setFilter`) | yes, 2026-12-26 | 2026-12-26, Chrome 156.0.8078.47 (origin trial) and 162.0.8240.0 (`toolManager`) |
++| `add_task` | Adds a task with the given name | changes the view (in-memory state, no server) | `App.addTask` through `Form` | yes, 2026-12-26 | 2026-12-26, Chrome 156.0.8078.47 (origin trial) and 162.0.8240.0 (`toolManager`) |
++| `set_task_completed` | Checks or unchecks a task | changes the view (no server) | the task's checkbox (`toggleTaskCompleted`) | yes, 2026-12-26 | 2026-12-26, Chrome 156.0.8078.47 (origin trial) and 162.0.8240.0 (`toolManager`) |
++| `rename_task` | Gives a task a new name | changes the view (no server) | `App.editTask` (Edit → Save) | yes, 2026-12-26 | 2026-12-26, Chrome 156.0.8078.47 (origin trial) and 162.0.8240.0 (`toolManager`) |
++
++## Left out
++
++- Deleting a task: the Delete button removes it at once, the app can neither restore it nor ask
++  for confirmation. Delete stays with the person.
++- Edit / Cancel buttons: only open and close the edit field.
++
++## Notes
++
++- `add_task` and `rename_task` refuse an empty name, although the interface currently accepts one
++  (a known bug that the source comments leave as an exercise).
++- Tasks live in memory only; a reload resets them.
+diff --git a/src/App.jsx b/src/App.jsx
+index 654da1e..3ea0af3 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -3,6 +3,7 @@ import Form from "./components/Form";
+ import FilterButton from "./components/FilterButton";
+ import Todo from "./components/Todo";
+ import { nanoid } from "nanoid";
++import { useTaskTools } from "./webmcp-tools.js";
+ 
+ function usePrevious(value) {
+   const ref = useRef(null);
+@@ -86,6 +87,16 @@ function App(props) {
+   const tasksNoun = taskList.length !== 1 ? "tasks" : "task";
+   const headingText = `${taskList.length} ${tasksNoun} remaining`;
+ 
++  useTaskTools({
++    tasks,
++    filter,
++    filterNames: FILTER_NAMES,
++    setFilter,
++    addTask,
++    toggleTaskCompleted,
++    editTask,
++  });
++
+   const listHeadingRef = useRef(null);
+   const prevTaskLength = usePrevious(tasks.length);
+ 
+diff --git a/src/webmcp-tools.js b/src/webmcp-tools.js
+new file mode 100644
+index 0000000..959847f
+--- /dev/null
++++ b/src/webmcp-tools.js
+@@ -0,0 +1,93 @@
++import { useEffect, useRef } from "react";
++import { flushSync } from "react-dom";
++import { registerTools } from "./webmcpify.js";
++
++const text = (description) => ({ type: "string", description });
++
++function taskName(name) {
++  const trimmed = name.trim();
++  if (!trimmed) throw new Error("The name must not be empty.");
++  return trimmed;
++}
++
++// Registers the tools for <App>, which passes its current state and handlers.
++export function useTaskTools(current) {
++  const app = useRef(current);
++  useEffect(() => {
++    app.current = current;
++  });
++  useEffect(() => registerTaskTools(app), []);
++}
++
++function registerTaskTools(app) {
++  const find = (id) => {
++    const task = app.current.tasks.find((t) => t.id === id);
++    if (!task) throw new Error(`There is no task with id "${id}". Call show_tasks for the ids.`);
++    return task;
++  };
++  const tool = (name, description, effectHint, properties, required, execute) => ({
++    name,
++    naturalLanguageProperties: {
++      description,
++      inputSchema: { type: "object", properties, required, additionalProperties: false },
++      outputSchema: {},
++      annotations: { effectHint, outputTrustHint: "untrusted" },
++    },
++    execute,
++  });
++
++  return registerTools([
++    tool(
++      "show_tasks",
++      "Returns all tasks with id, name and completed state. With a filter it also switches the list on the page to all, active or completed tasks.",
++      "modifies",
++      { filter: { type: "string", enum: app.current.filterNames, description: "Which tasks the page should show" } },
++      [],
++      ({ filter }) => {
++        if (filter) flushSync(() => app.current.setFilter(filter));
++        const { tasks, filter: shown } = app.current;
++        return { shown, tasks };
++      },
++    ),
++    tool(
++      "add_task",
++      "Adds a new task to the to-do list. The name must not be empty.",
++      "modifies",
++      { name: text("What needs to be done") },
++      ["name"],
++      ({ name }) => {
++        const trimmed = taskName(name);
++        flushSync(() => app.current.addTask(trimmed));
++        return { task: app.current.tasks.at(-1) };
++      },
++    ),
++    tool(
++      "set_task_completed",
++      "Marks a task as completed or as not completed.",
++      "modifies",
++      { id: text("Task id from show_tasks"), completed: { type: "boolean", description: "true when the task is done" } },
++      ["id", "completed"],
++      ({ id, completed }) => {
++        if (find(id).completed !== completed) {
++          // The checkbox is uncontrolled: click it when it is on screen, so that it shows the new state.
++          const box = document.getElementById(id);
++          flushSync(() => (box?.type === "checkbox" ? box.click() : app.current.toggleTaskCompleted(id)));
++        }
++        return { task: find(id) };
++      },
++    ),
++    tool(
++      "rename_task",
++      "Changes the name of a task. The new name must not be empty.",
++      "modifies",
++      { id: text("Task id from show_tasks"), name: text("The new name") },
++      ["id", "name"],
++      ({ id, name }) => {
++        find(id);
++        const trimmed = taskName(name);
++        flushSync(() => app.current.editTask(id, trimmed));
++        return { task: find(id) };
++      },
++    ),
++  ]);
++}
+diff --git a/webmcp.check.mjs b/webmcp.check.mjs
+new file mode 100644
+index 0000000..8920bcf
+--- /dev/null
++++ b/webmcp.check.mjs
+@@ -0,0 +1,68 @@
++// WebMCP checks: start the dev server, then
++//   node <webmcpify skill>/scripts/check.mjs webmcp.check.mjs [--url http://localhost:<port>]
++import assert from 'node:assert/strict';
++
++const box = (page, id) => page.eval((i) => document.getElementById(i)?.checked ?? null, id);
++
++export default {
++  url: 'http://localhost:3000',
++
++  tools: {
++    show_tasks: {
++      async check({ call, fails, page }) {
++        const all = await call({});
++        assert.equal(all.shown, 'All');
++        assert.deepEqual(all.tasks.map((t) => t.name), ['Eat', 'Sleep', 'Repeat']);
++        await call({ filter: 'Completed' });
++        const list = await page.text('.todo-list');
++        assert.match(list, /Eat/);
++        assert.doesNotMatch(list, /Sleep/);
++        assert.match(await page.text('#list-heading'), /^1 task /);
++        assert.match(await fails({ filter: 'Done' }), /one of All, Active, Completed/);
++      },
++    },
++    add_task: {
++      async check({ call, fails, page }) {
++        const { task } = await call({ name: '  Buy milk ' });
++        assert.equal(task.name, 'Buy milk');
++        assert.match(await page.text('.todo-list'), /Buy milk/);
++        assert.match(await page.text('#list-heading'), /^4 tasks/);
++        assert.match(await fails({ name: '   ' }), /empty/);
++        assert.match(await page.text('#list-heading'), /^4 tasks/);
++        await page.click('.todo-list li:last-child .btn__danger');
++        await page.waitFor(() => !document.querySelector('.todo-list').innerText.includes('Buy milk'));
++      },
++    },
++    set_task_completed: {
++      async check({ call, fails, page }) {
++        assert.equal(await box(page, 'todo-1'), false);
++        await call({ id: 'todo-1', completed: true });
++        assert.equal(await box(page, 'todo-1'), true);
++        await call({ id: 'todo-1', completed: true }); // already so: stays checked
++        assert.equal(await box(page, 'todo-1'), true);
++        await call({ id: 'todo-1', completed: false });
++        assert.equal(await box(page, 'todo-1'), false);
++        // A task the filter hides has no checkbox on screen.
++        await page.click('.filters button:nth-child(3)');
++        await page.waitFor(() => !document.getElementById('todo-2'));
++        await call({ id: 'todo-2', completed: true });
++        assert.equal(await box(page, 'todo-2'), true);
++        assert.match(await fails({ id: 'todo-9', completed: true }), /no task/);
++        await call({ id: 'todo-2', completed: false });
++        assert.equal(await box(page, 'todo-2'), null);
++      },
++    },
++    rename_task: {
++      async check({ call, fails, page }) {
++        await call({ id: 'todo-2', name: 'Exercise' });
++        assert.match(await page.text('.todo-list'), /Exercise/);
++        assert.doesNotMatch(await page.text('.todo-list'), /Repeat/);
++        assert.match(await page.text('.todo-list'), /Sleep/);
++        assert.match(await fails({ id: 'todo-2', name: ' ' }), /empty/);
++        assert.match(await page.text('.todo-list'), /Exercise/);
++        await call({ id: 'todo-2', name: 'Repeat' });
++        assert.match(await page.text('.todo-list'), /Repeat/);
++      },
++    },
++  },
++};

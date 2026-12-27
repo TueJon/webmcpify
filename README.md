@@ -43,7 +43,7 @@ Then type `/webmcpify` in your app's repository, or say "add WebMCP to this app"
 
 ## What it leaves in your app
 
-From a test run on a small React app:
+From a [real run](examples/README.md) on a small React app:
 
 ```js
 {
@@ -107,6 +107,7 @@ Coming from 0.7? [What changes](skills/webmcpify/references/patterns.md#coming-f
 | | |
 |---|---|
 | [`skills/webmcpify/`](skills/webmcpify/) | The skill: [instructions](skills/webmcpify/SKILL.md), [patterns](skills/webmcpify/references/patterns.md), [checking](skills/webmcpify/references/checking.md), [browsers](skills/webmcpify/references/browsers.md), the runtime and the check script |
+| [`examples/`](examples/README.md) | Two complete runs as patches |
 | [`CHANGELOG.md`](CHANGELOG.md) | What changed |
 
 Tests: `npm ci && npm run check`. With `CHROME_NEXT=/path/to/chrome-162` they also cover the current draft.

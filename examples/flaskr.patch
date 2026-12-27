@@ -1,0 +1,278 @@
+diff --git a/WEBMCP.md b/WEBMCP.md
+new file mode 100644
+index 0000000..124a502
+--- /dev/null
++++ b/WEBMCP.md
+@@ -0,0 +1,23 @@
++# WebMCP tools
++
++| Tool | What it does | Effect | Uses | Approved | Checked |
++|---|---|---|---|---|---|
++| `list_posts` | Returns the posts on the front page, with the edit link of your own | reads | the rendered post list | yes (2026-12-26) | 2026-12-26, Chrome 156.0.8078.47 and 162.0.8240.0 |
++| `create_post` | Fills in the New Post form; the person presses Save | **server** (after Save) | `POST /create`, the form | yes (2026-12-26) | 2026-12-26, Chrome 156.0.8078.47 and 162.0.8240.0 |
++| `update_post` | Fills in the Edit form of the open post; the person presses Save | **server** (after Save) | `POST /<id>/update`, the form | yes (2026-12-26) | 2026-12-26, Chrome 156.0.8078.47 and 162.0.8240.0 |
++| `delete_post` | Prepares deleting the open post; the person presses Delete and confirms | **server** (after confirm) | `POST /<id>/delete`, the Delete form | yes (2026-12-26) | 2026-12-26, Chrome 156.0.8078.47 and 162.0.8240.0 |
++
++## Left out
++
++- Register, log in, log out: accounts and passwords.
++- Opening the New and Edit pages: navigation only. `create_post` exists on `/create`,
++  `update_post` and `delete_post` on the edit page of a post.
++- Search or filter: the interface has none.
++
++## Checking
++
++Start the app with an initialised database, then run
++`node <webmcpify skill>/scripts/check.mjs tests/webmcp.check.mjs --url http://localhost:<port>`.
++Chrome 162 was checked with `CHROME_PATH` set to it and `--next`.
++
++Visitors get the tools only if the site sends a WebMCP origin trial token, or once Chrome ships WebMCP.
+diff --git a/flaskr/static/webmcp-tools.js b/flaskr/static/webmcp-tools.js
+new file mode 100644
+index 0000000..04cfe0d
+--- /dev/null
++++ b/flaskr/static/webmcp-tools.js
+@@ -0,0 +1,20 @@
++import { registerTools } from './webmcpify.js';
++
++registerTools([{
++  name: 'list_posts',
++  naturalLanguageProperties: {
++    description: 'Lists the blog posts on this page, newest first. Posts the user may edit or delete have an editPath; open it to do so. To write a new post, open /create.',
++    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
++    outputSchema: {},
++    annotations: { effectHint: 'none', outputTrustHint: 'untrusted' },
++  },
++  execute() {
++    const posts = [...document.querySelectorAll('article.post')].map((post) => ({
++      title: post.querySelector('h1').textContent,
++      byline: post.querySelector('.about').textContent,
++      text: post.querySelector('.body').textContent,
++      editPath: post.querySelector('a.action')?.getAttribute('href') ?? null,
++    }));
++    return { count: posts.length, posts: posts.slice(0, 20) };
++  },
++}]);
+diff --git a/flaskr/templates/blog/create.html b/flaskr/templates/blog/create.html
+index 88e31e4..7c04607 100644
+--- a/flaskr/templates/blog/create.html
++++ b/flaskr/templates/blog/create.html
+@@ -5,11 +5,15 @@
+ {% endblock %}
+ 
+ {% block content %}
+-  <form method="post">
++  <form method="post"
++        toolname="create_post"
++        tooldescription="Fills in a new blog post. It is published only when the user presses Save.">
+     <label for="title">Title</label>
+-    <input name="title" id="title" value="{{ request.form['title'] }}" required>
++    <input name="title" id="title" value="{{ request.form['title'] }}" required
++           toolparamdescription="Title of the post">
+     <label for="body">Body</label>
+-    <textarea name="body" id="body">{{ request.form['body'] }}</textarea>
++    <textarea name="body" id="body"
++              toolparamdescription="Text of the post, plain text">{{ request.form['body'] }}</textarea>
+     <input type="submit" value="Save">
+   </form>
+ {% endblock %}
+diff --git a/flaskr/templates/blog/index.html b/flaskr/templates/blog/index.html
+index 3481b8e..ec13ab9 100644
+--- a/flaskr/templates/blog/index.html
++++ b/flaskr/templates/blog/index.html
+@@ -8,6 +8,7 @@
+ {% endblock %}
+ 
+ {% block content %}
++  <script type="module" src="{{ url_for('static', filename='webmcp-tools.js') }}"></script>
+   {% for post in posts %}
+     <article class="post">
+       <header>
+diff --git a/flaskr/templates/blog/update.html b/flaskr/templates/blog/update.html
+index 2c405e6..58caed6 100644
+--- a/flaskr/templates/blog/update.html
++++ b/flaskr/templates/blog/update.html
+@@ -5,15 +5,21 @@
+ {% endblock %}
+ 
+ {% block content %}
+-  <form method="post">
++  <form method="post"
++        toolname="update_post"
++        tooldescription="Changes title and text of the post open on this page. Pass both, also the unchanged one. It is saved only when the user presses Save.">
+     <label for="title">Title</label>
+-    <input name="title" id="title" value="{{ request.form['title'] or post['title'] }}" required>
++    <input name="title" id="title" value="{{ request.form['title'] or post['title'] }}" required
++           toolparamdescription="New or current title of the post">
+     <label for="body">Body</label>
+-    <textarea name="body" id="body">{{ request.form['body'] or post['body'] }}</textarea>
++    <textarea name="body" id="body"
++              toolparamdescription="New or current text of the post, plain text">{{ request.form['body'] or post['body'] }}</textarea>
+     <input type="submit" value="Save">
+   </form>
+   <hr>
+-  <form action="{{ url_for('blog.delete', id=post['id']) }}" method="post">
++  <form action="{{ url_for('blog.delete', id=post['id']) }}" method="post"
++        toolname="delete_post"
++        tooldescription="Asks to delete the post open on this page, for good. Nothing is deleted until the user presses Delete and confirms.">
+     <input class="danger" type="submit" value="Delete" onclick="return confirm('Are you sure?');">
+   </form>
+ {% endblock %}
+diff --git a/tests/webmcp.check.mjs b/tests/webmcp.check.mjs
+new file mode 100644
+index 0000000..c3b3402
+--- /dev/null
++++ b/tests/webmcp.check.mjs
+@@ -0,0 +1,152 @@
++// WebMCP tool checks. Start the app with an initialised database, then run
++// node <webmcpify skill>/scripts/check.mjs tests/webmcp.check.mjs [--url http://localhost:<port>]
++// It registers its own throw-away user and deletes the post it creates.
++import assert from 'node:assert/strict';
++
++const user = `webmcp-check-${Date.now()}`;
++const password = 'throwaway';
++const title = `WebMCP check ${Date.now()}`;
++
++const submit = (page, form) => page.navigates(() => page.click(`${form} [type=submit]`));
++const formValid = (page) => page.eval(() => document.querySelector('form').checkValidity());
++
++// The edit page of a fresh post, so that every check can run alone with --only.
++async function openPost(page, name) {
++  await page.goto('/create');
++  await page.fill('#title', name);
++  await page.fill('#body', 'first line');
++  await submit(page, '.content form');
++  const path = await page.eval(
++    (t) => [...document.querySelectorAll('article.post')]
++      .find((post) => post.querySelector('h1').textContent === t)
++      .querySelector('a.action').getAttribute('href'),
++    name,
++  );
++  await page.goto(path);
++  return path;
++}
++
++// update_post and delete_post only exist on the edit page of a post. The checker
++// opens `at` before it calls check(), so setup() creates those posts.
++const fixtures = {};
++
++async function removePost(page, path) {
++  await page.goto(path);
++  page.dialogs = 'accept';
++  await submit(page, 'form[action$="/delete"]');
++}
++
++export default {
++  url: 'http://localhost:5000',
++
++  async setup(page) {
++    for (const path of ['/auth/register', '/auth/login']) {
++      await page.goto(path);
++      await page.fill('#username', user);
++      await page.fill('#password', password);
++      await submit(page, '.content form');
++    }
++    assert.match(await page.text('nav'), new RegExp(user));
++    for (const name of ['neighbour', 'update', 'delete']) {
++      fixtures[name] = await openPost(page, `${title} ${name}`);
++    }
++  },
++
++  tools: {
++    list_posts: {
++      async check({ call, fails, page }) {
++        const name = `${title} list`;
++        const path = await openPost(page, name);
++        await page.goto('/');
++        const { count, posts } = await call({});
++        assert.equal(count, await page.eval(() => document.querySelectorAll('article.post').length));
++        assert.deepEqual(posts.find((post) => post.title === name), {
++          title: name, byline: posts[0].byline, text: 'first line', editPath: path,
++        });
++        assert.match(await fails({ author: user }), /not a parameter/);
++        await removePost(page, path);
++      },
++    },
++
++    create_post: {
++      at: '/create',
++      async check({ start, page }) {
++        const name = `${title} create`;
++        const { result } = await start({ title: name, body: 'written by the check' });
++        await page.waitFor((t) => document.querySelector('#title').value === t, name);
++        await page.goto('/');
++        assert(!(await page.text()).includes(name), 'saved without the button');
++
++        await page.goto('/create');
++        const again = await start({ title: name, body: 'written by the check' });
++        await page.waitFor((t) => document.querySelector('#title').value === t, name);
++        await submit(page, '.content form');
++        assert.equal(await again.result(), null);
++        await page.goto('/');
++        assert((await page.text()).includes(name));
++
++        // Refused: the form does not send without a title.
++        await page.goto('/create');
++        await start({ body: 'no title' });
++        await page.waitFor(() => document.querySelector('#body').value === 'no title');
++        assert.equal(await formValid(page), false);
++
++        await page.goto('/');
++        const path = await page.eval(
++          (t) => [...document.querySelectorAll('article.post')]
++            .find((post) => post.querySelector('h1').textContent === t)
++            .querySelector('a.action').getAttribute('href'),
++          name,
++        );
++        await removePost(page, path);
++        assert(!(await page.text()).includes(name));
++      },
++    },
++
++    update_post: {
++      at: () => fixtures.update,
++      async check({ page, ...tool }) {
++        const name = `${title} update`;
++        const path = fixtures.update;
++
++        await tool.start({ title: `${name} changed`, body: 'second line' });
++        await page.waitFor(() => document.querySelector('#body').value === 'second line');
++        await submit(page, '.content form');
++        await page.goto('/');
++        const text = await page.text();
++        assert(text.includes(`${name} changed`) && text.includes('second line'));
++        assert(text.includes(`${title} neighbour`) && text.includes('first line'));
++
++        // Refused: the form does not send with an empty title.
++        await page.goto(path);
++        await tool.start({ title: '', body: 'x' });
++        await page.waitFor(() => document.querySelector('#body').value === 'x');
++        assert.equal(await formValid(page), false);
++
++        await removePost(page, path);
++        await removePost(page, fixtures.neighbour);
++      },
++    },
++
++    delete_post: {
++      at: () => fixtures.delete,
++      async check({ page, ...tool }) {
++        const name = `${title} delete`;
++        const path = fixtures.delete;
++
++        // Refused: the call alone, and a dismissed confirmation, delete nothing.
++        await tool.start({});
++        await page.waitFor(() => document.activeElement.matches('form[action$="/delete"] [type=submit]'));
++        await page.click('form[action$="/delete"] [type=submit]');
++        await page.goto('/');
++        assert((await page.text()).includes(name));
++
++        await page.goto(path);
++        await tool.start({});
++        page.dialogs = 'accept';
++        await submit(page, 'form[action$="/delete"]');
++        assert(!(await page.text()).includes(name));
++      },
++    },
++  },
++};

@@ -8,7 +8,7 @@ This repository is an agent skill. If a user asked you to add WebMCP to a projec
 - **Keep it small.** Version 0.8 removed about 80 % because it cost users time and
   changed no result. Before adding a rule, show the run in which its absence did harm.
 - **Try it on an app** you did not write, with an agent that only has the skill. Reports of what worked
-  belong in the pull request, with date, commit and Chrome version.
+  belong in `examples/`, with date, commit and Chrome version.
 - `templates/webmcpify.ts` is the source, `webmcpify.js` is built: `npm run build`.
   Neither may need a package. The MIT header stays, because the file is copied into other projects.
 - All manifests carry the same version and description: `package.json`, `skill.json`,
